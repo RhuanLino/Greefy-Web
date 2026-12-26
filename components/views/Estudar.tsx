@@ -10,12 +10,13 @@ import { useStore } from '@/lib/useStore';
 import { toast } from '@/lib/toast';
 import * as U from '@/lib/utils';
 import * as C from '@/lib/cycle';
-import type { Plan, Review, Subject } from '@/lib/types';
+import type { Plan, Review } from '@/lib/types';
 import { useDialogs } from '../Dialogs';
 import { Icon } from '../Icon';
-import { Modal, ReviewParts, SubjectDot, nextReviewMsg, subjectName, topicName } from '../ui';
+import { ReviewParts, SubjectDot, nextReviewMsg, subjectName, topicName } from '../ui';
 import { RoteiroModal } from '../Roteiro';
 import { pendingSteps } from '@/lib/roteiro';
+import { CompleteModal } from '../CompleteModal';
 import { CycleSummaryModal, GenerateCycleModal, blockTitle } from '../CycleDialogs';
 import { NoPlan, NoSubjects } from './NoPlan';
 
@@ -201,7 +202,7 @@ function ReviewQueue({ plan, subjectId, emptyText }: { plan: Plan; subjectId?: s
   return (
     <>
       <p className="muted" style={{ marginTop: 0 }}>{U.plural(queue.length, 'revisão pendente', 'revisões pendentes')}, as mais atrasadas primeiro, alternando as disciplinas.</p>
-      <p className="small" style={{ marginTop: 0 }}><strong>Antes de abrir o material</strong>, tente lembrar o conteúdo ou resolva questões. Anote quantas fez e quantas acertou: a data da próxima revisão sai desses acertos.</p>
+      <p className="small" style={{ marginTop: 0 }}><strong>Antes de abrir o material</strong>, tente lembrar o conteúdo ou resolva questões. Anote quantas fez e quantas acertou.</p>
       <ul className="list">{queue.slice(0, 12).map((r) => <ReviewRow key={r.id} plan={plan} r={r} />)}</ul>
       {queue.length > 12 && <p className="muted small">E mais {queue.length - 12} em <Link href="/revisoes">Revisões</Link>.</p>}
     </>
@@ -238,61 +239,7 @@ function ReviewRow({ plan, r }: { plan: Plan; r: Review }) {
   );
 }
 
-/* ---------- concluir e pular ---------- */
-function CompleteModal({ plan, onClose, onDone }: { plan: Plan; onClose: () => void; onDone: (r: ReturnType<typeof Store.completeCycleBlock>) => void }) {
-  const st = Store.cycleState(plan.id)!;
-  const block = st.items[st.currentIndex];
-  const s: Subject | null = block.kind === 'subject' ? Store.subject(block.subjectId) : null;
-  const ptr = C.topicPointer(s);
-  const pending = pendingSteps(ptr);
-  const [picked, setPicked] = useState(() => new Set(pending.slice(0, 1).map((x) => x.id)));
-  const finish = (topicFinished: boolean) => {
-    const stepIds = [...picked];
-    const res = Store.completeCycleBlock(plan.id, { topicId: ptr?.id, topicFinished, stepIds });
-    if (res?.topicFinished) toast('Tópico estudado. Primeira revisão amanhã; as seguintes acompanham seus acertos.', 'ok');
-    else if (pending.length && stepIds.length) toast(U.plural(stepIds.length, 'parte concluída', 'partes concluídas') + '. Revisão agendada.', 'ok');
-    else if (!res?.loopFinished) toast('Bloco concluído. Próximo: ' + blockTitle(Store.cycleState(plan.id)!.items[Store.cycleState(plan.id)!.currentIndex]) + '.', 'ok');
-    onDone(res);
-    return false;
-  };
-  if (!ptr) {
-    return (
-      <Modal title="Concluir bloco" onClose={onClose} actions={[{ label: 'Cancelar' }, { label: 'Concluir e avançar', cls: 'primary', onClick: () => finish(false) }]}>
-        <p style={{ margin: 0 }}>Marcar o bloco <strong>{blockTitle(block)}</strong> como feito e seguir para o próximo da fila?</p>
-      </Modal>
-    );
-  }
-  if (pending.length) {
-    const pick = (id: string, v: boolean) => { const n = new Set(picked); if (v) n.add(id); else n.delete(id); setPicked(n); };
-    return (
-      <Modal title="Concluir bloco" onClose={onClose} actions={[{ label: 'Cancelar' }, { label: 'Concluir bloco', cls: 'primary', onClick: () => finish(false) }]}>
-        <p style={{ marginTop: 0 }}>Quais partes de <strong>{topicName(block.subjectId, ptr.id)}</strong> você estudou neste bloco?</p>
-        <div style={{ maxHeight: 320, overflowY: 'auto' }}>
-          {pending.map((x) => (
-            <div key={x.id}>
-              <label className="check" style={{ padding: '4px 0' }}><input type="checkbox" checked={picked.has(x.id)} onChange={(e) => pick(x.id, e.target.checked)} /> {x.name}</label>
-            </div>
-          ))}
-        </div>
-        <p className="small muted" style={{ marginBottom: 0 }}>Se não terminou nenhuma, deixe desmarcado: a parte continua para o próximo bloco. Com todas feitas, o tópico fica estudado.</p>
-      </Modal>
-    );
-  }
-  return (
-    <Modal title="Concluir bloco" onClose={onClose} actions={[
-      { label: 'Cancelar', left: true },
-      { label: 'Ainda não terminei', onClick: () => finish(false) },
-      { label: 'Terminei o tópico', cls: 'primary', onClick: () => finish(true) },
-    ]}>
-      <p style={{ marginTop: 0 }}>Você terminou o tópico <strong>{topicName(block.subjectId, ptr.id)}</strong>?</p>
-      <ul className="small muted" style={{ margin: 0, paddingLeft: 18 }}>
-        <li><strong>Terminei</strong>: o tópico fica estudado, o ponteiro vai para o próximo e as revisões são agendadas.</li>
-        <li><strong>Ainda não</strong>: o próximo bloco de {s?.name} continua neste tópico.</li>
-      </ul>
-    </Modal>
-  );
-}
-
+/* ---------- pular ---------- */
 function SkipButton({ plan, onSkipped }: { plan: Plan; onSkipped: (r: ReturnType<typeof Store.skipCycleBlock>) => void }) {
   const dialogs = useDialogs();
   const skip = async () => {
