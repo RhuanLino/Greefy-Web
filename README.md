@@ -92,6 +92,7 @@ lib/
   challenges.ts           desafios e ranking da competição
   flashcards.ts           cliente dos flashcards (a API escolhe o cartão e o intervalo)
   flashText.ts            lacunas, Markdown, resposta digitada e importação
+  srs/                    motor de estudo dos flashcards sem internet (ainda não ligado às telas)
   useStore.ts             hook que re-renderiza quando o Store salva
   toast.ts                avisos rápidos
   nav.ts                  menu e lista de telas
@@ -151,6 +152,18 @@ vêm do cache e o resto vem da rede, com o cache como reserva. Uma redação
 aberta online fica disponível offline; uma nunca aberta cai no painel. Os
 dados em si vêm da API: sem servidor, o app mostra a tela de "sem conexão".
 # MarcaTexto-Web
+
+## Flashcards sem internet
+
+`lib/srs/` repete no navegador as regras de estudo da API: virada do dia, FSRS e SM-2,
+limites diários, ordem dos cartões, desfazer e leech. Trabalha sobre o pacote de
+`GET /api/flashcards/offline` e não usa rede nem armazenamento. As telas ainda não o
+usam. No envio, a API refaz a conta, e o resultado dela é o que vale.
+
+Os testes comparam o motor com respostas reais da API, guardadas em
+`lib/srs/fixtures.json`. Ao mudar uma regra de estudo na API, mude também `lib/srs/` e
+gere os casos de novo: rode `./gradlew test --tests '*SrsFixtureTests'` na API e copie
+`build/srs-fixtures.json` para `lib/srs/fixtures.json`.
 
 ## Ciclo de estudos
 
