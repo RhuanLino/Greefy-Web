@@ -16,6 +16,8 @@ import { timerPrefs } from '@/lib/timerPrefs';
 import { Icon } from './Icon';
 import { pendingSteps } from '@/lib/roteiro';
 import { PomodoroFields, PomodoroModal, TimerPrefsModal, pomoForm, savePomo } from './TimerSettings';
+import { CompleteModal } from './CompleteModal';
+import { CycleSummaryModal, GenerateCycleModal } from './CycleDialogs';
 import { EmojiPick, Modal, Swatches, subjectName } from './ui';
 import type { CardPreset } from './flash/Editor';
 
@@ -33,7 +35,8 @@ export interface SessionOpts {
   title?: string;
   date?: string;
   startTime?: string;
-  onSaved?: () => void;
+  /* devolver false: outro diálogo já foi aberto no lugar deste */
+  onSaved?: (s: { subjectId: string; topicId: string; type: Session['type'] }, createReviews: boolean) => boolean | void;
   /* mostra o botão "Descartar tempo" (registro vindo do cronômetro) */
   discard?: () => void;
 }
@@ -71,6 +74,10 @@ type Open =
   | { kind: 'session'; opts: SessionOpts }
   | { kind: 'start'; preset: StartPreset }
   | { kind: 'pomodoro' }
+  /* depois de registrar o cronômetro: concluir o bloco da vez ou só o tópico (topicOnly = disciplina) */
+  | { kind: 'complete'; plan: Plan; topicId: string; topicOnly?: string; createReviews: boolean }
+  | { kind: 'summary'; plan: Plan; loop: number }
+  | { kind: 'reassess'; plan: Plan }
   | { kind: 'profile' }
   | { kind: 'subject'; sub: Subject | null; onDone?: (s: Subject) => void }
   | { kind: 'confirm'; message: string; o: { title?: string; ok?: string; danger?: boolean }; resolve: (ok: boolean) => void };
@@ -116,7 +123,15 @@ export function DialogsProvider({ children }: { children: React.ReactNode }) {
         opts: {
           minutes: Timer.studiedMinutes(), subjectId: st.subjectId, topicId: st.topicId, type: st.type, date: st.date,
           startTime: st.startClock, reviewId: st.reviewId, source: 'timer', title: 'Registrar estudo do cronômetro',
-          onSaved: () => Timer.reset(), discard: () => Timer.reset(),
+          onSaved: (s, createReviews) => {
+            Timer.reset();
+            const plan = Store.plan();
+            const ask = Store.afterSession(s);
+            if (!plan || !ask) return;
+            setOpen({ kind: 'complete', plan, topicId: ask.topicId, topicOnly: ask.block ? undefined : s.subjectId, createReviews });
+            return false;
+          },
+          discard: () => Timer.reset(),
         },
       });
     },
@@ -135,6 +150,14 @@ export function DialogsProvider({ children }: { children: React.ReactNode }) {
         {open?.kind === 'session' && <SessionModal opts={open.opts} onClose={close} />}
         {open?.kind === 'subject' && <SubjectModal sub={open.sub} onDone={open.onDone} onClose={close} />}
         {open?.kind === 'start' && <StartModal preset={open.preset} onClose={close} />}
+        {open?.kind === 'complete' && (
+          <CompleteModal
+            plan={open.plan} topicId={open.topicId} topicOnly={open.topicOnly} createReviews={open.createReviews} cancelLabel="Não concluir o bloco" onClose={close}
+            onDone={(r) => setOpen(r?.loopFinished && r.completedLoop !== null ? { kind: 'summary', plan: open.plan, loop: r.completedLoop } : null)}
+          />
+        )}
+        {open?.kind === 'summary' && <CycleSummaryModal plan={open.plan} loop={open.loop} onClose={close} onReassess={() => setOpen({ kind: 'reassess', plan: open.plan })} />}
+        {open?.kind === 'reassess' && <GenerateCycleModal plan={open.plan} reassess onClose={close} />}
         {open?.kind === 'pomodoro' && <PomodoroModal onClose={close} />}
         {prefs && <TimerPrefsModal start={prefs.start} onStart={begin} onClose={closePrefs} />}
         {open?.kind === 'profile' && <ProfileModal onClose={close} />}
@@ -218,6 +241,10 @@ function SessionModal({ opts, onClose }: { opts: SessionOpts; onClose: () => voi
   const subs = Store.subjects();
   const sub = Store.subject(f.subjectId);
 
+  // no cronômetro, a teoria só é marcada na pergunta que vem depois (concluir bloco ou tópico)
+  const asksTopic = opts.source === 'timer' && REVIEW_TRIGGER_TYPES.includes(f.type);
+  const offersReviews = REVIEW_TRIGGER_TYPES.includes(f.type) && !opts.reviewId;
+
   const save = () => {
     const minutes = (Number(f.h) || 0) * 60 + (Number(f.m) || 0);
     if (!f.subjectId) { toast('Escolha a disciplina.', 'bad'); return false; }
@@ -229,10 +256,11 @@ function SessionModal({ opts, onClose }: { opts: SessionOpts; onClose: () => voi
     };
     if (editing) { Store.updateSession(editing.id, data); toast('Sessão atualizada.', 'ok'); }
     else {
-      Store.addSession({ ...data, markTopic: f.markTopic, createReviews: f.createReviews, reviewId: opts.reviewId || '', source: opts.source || 'manual' });
+      Store.addSession({ ...data, markTopic: f.markTopic && !asksTopic, createReviews: f.createReviews, reviewId: opts.reviewId || '', source: opts.source || 'manual' });
       toast('Estudo registrado: ' + U.fmtMin(minutes) + ' de ' + subjectName(data.subjectId) + '.', 'ok');
     }
-    opts.onSaved?.();
+    // desmarcar as revisões aqui vale também para a conclusão do bloco
+    return opts.onSaved?.(data, !(offersReviews && s.autoReviews && !f.createReviews));
   };
 
   return (
@@ -293,9 +321,9 @@ function SessionModal({ opts, onClose }: { opts: SessionOpts; onClose: () => voi
         <label className="field full"><span>Anotações</span><textarea className="input" rows={2} value={f.notes} placeholder="O que ficou de dúvida, material usado, etc." onChange={(e) => set({ notes: e.target.value })} /></label>
         {!editing && (
           <div className="full stack" style={{ gap: 8 }}>
-            {f.topicId && <label className="check"><input type="checkbox" checked={f.markTopic} onChange={(e) => set({ markTopic: e.target.checked })} /> Marcar o tópico no edital conforme o tipo de estudo</label>}
-            {pendingSteps(sub?.topics.find((t) => t.id === f.topicId)).length > 0 && <span className="muted small">Este tópico tem roteiro: a teoria só é marcada quando todas as partes forem concluídas.</span>}
-            {REVIEW_TRIGGER_TYPES.includes(f.type) && !opts.reviewId && (
+            {f.topicId && !asksTopic && <label className="check"><input type="checkbox" checked={f.markTopic} onChange={(e) => set({ markTopic: e.target.checked })} /> Marcar o tópico no edital conforme o tipo de estudo</label>}
+            {!asksTopic && pendingSteps(sub?.topics.find((t) => t.id === f.topicId)).length > 0 && <span className="muted small">Este tópico tem roteiro: a teoria só é marcada quando todas as partes forem concluídas.</span>}
+            {offersReviews && (
               <label className="check"><input type="checkbox" checked={f.createReviews} onChange={(e) => set({ createReviews: e.target.checked })} /> Agendar revisões em {s.reviewIntervals.join(', ')} dias</label>
             )}
           </div>

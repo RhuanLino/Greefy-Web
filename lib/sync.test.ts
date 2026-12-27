@@ -161,8 +161,8 @@ describe('sincronização com a API', () => {
     const sSub = srv.db.subjects.find((s: { id: string }) => s.id === sub.id);
     expect(sSub.topics.find((t: { id: string }) => t.id === topic.id).teoria).toBe(true);
     expect(srv.calls).toContain('PUT /api/subjects/:id/topics/:id'); // só o tópico, não a disciplina inteira
-    expect(srv.db.reviews.length).toBeGreaterThan(0);
-    expect(srv.db.reviews[0]).toMatchObject({ subjectId: sub.id, topicId: topic.id, adaptive: true });
+    expect(srv.db.reviews.length).toBe(3);
+    expect(srv.db.reviews[0]).toMatchObject({ subjectId: sub.id, topicId: topic.id, source: 'cycle' });
     expect(srv.db.log).toHaveLength(1);
     expect(srv.db.log[0].blockId).toBe(block.id);
     expect(srv.db.plans[0].cycle.items.find((it: { id: string }) => it.id === block.id).done).toBe(true);
