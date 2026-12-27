@@ -19,7 +19,7 @@ function dress(w: Window) {
   const from = document.documentElement, to = w.document.documentElement;
   to.className = from.className;
   to.lang = from.lang;
-  w.document.title = 'Cronômetro | Marca-Texto';
+  w.document.title = 'Cronômetro | Greefy';
   w.document.body.className = 'pip-body';
 }
 

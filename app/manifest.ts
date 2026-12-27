@@ -2,8 +2,8 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Marca-Texto: controle de estudos para concursos',
-    short_name: 'Marca-Texto',
+    name: 'Greefy: controle de estudos para concursos',
+    short_name: 'Greefy',
     description: 'Ciclo de estudos, edital verticalizado, cronograma, pomodoro, revisões, simulados, redações e competição entre contas.',
     start_url: '/painel',
     scope: '/',

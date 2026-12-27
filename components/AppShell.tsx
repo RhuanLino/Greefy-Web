@@ -9,14 +9,16 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Store } from '@/lib/store';
 import { Sync } from '@/lib/sync';
+import { Offline } from '@/lib/offline/offline';
 import { Timer, useTimer } from '@/lib/timer';
 import { useStore } from '@/lib/useStore';
 import { toast } from '@/lib/toast';
 import { notifyPermission, registerServiceWorker, startReminders, unlockAudio } from '@/lib/notify';
-import { fmtDateTime } from '@/lib/utils';
+import { fmtDateTime, plural } from '@/lib/utils';
 import { BOTTOM, NAV, viewById } from '@/lib/nav';
 import { DialogsProvider, useDialogs } from './Dialogs';
 import { Icon } from './Icon';
+import { OfflineShell } from './OfflineShell';
 import { AuthScreen, OfflineScreen, PlanStep } from './Onboarding';
 import { Avatar, Popover, Toaster } from './ui';
 import { Tooltip } from './charts';
@@ -27,7 +29,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     Store.init();
     Timer.load();
     registerServiceWorker();
-    return unlockAudio();
+    const quiet = unlockAudio();
+    const watch = Offline.subscribe(() => {
+      const n = Offline.takeIgnored();
+      if (n) toast(plural(n, 'resposta de flashcard não contou: o cartão já tinha sido respondido ou mudou', 'respostas de flashcards não contaram: os cartões já tinham sido respondidos ou mudaram') + ' em outro aparelho.', 'mark');
+    });
+    return () => { quiet(); watch(); };
   }, []);
   return (
     <DialogsProvider>
@@ -55,6 +62,7 @@ function Gate({ children }: { children: React.ReactNode }) {
 
   const hidden = <div hidden>{children}</div>;
   if (Store.status === 'loading') return <><div className="onboard"><p className="muted">Carregando seus dados...</p></div>{hidden}</>;
+  if (Store.status === 'reduced') return <><OfflineShell />{hidden}</>;
   if (Store.status === 'offline') return <><OfflineScreen />{hidden}</>;
   if (Store.status === 'anon' || !Store.loaded) return <><AuthScreen onRegistered={() => setFirstPlan(true)} />{hidden}</>;
   if (firstPlan) return <><PlanStep onDone={() => setFirstPlan(false)} />{hidden}</>;
@@ -106,6 +114,8 @@ function Chrome({ children }: { children: React.ReactNode }) {
   };
 
   const logout = async () => {
+    const unsent = await Offline.beforeLeave();
+    if (unsent && !(await dialogs.confirm(plural(unsent, 'resposta de flashcard ainda não foi enviada', 'respostas de flashcards ainda não foram enviadas') + ' ao servidor. Sair da conta apaga o que está guardado neste aparelho. Continuar?', { danger: true, ok: 'Sair e perder' }))) return;
     if (Timer.active) {
       const ok = await dialogs.confirm('Há um cronômetro em andamento. Sair da conta vai descartá-lo. Continuar?', { danger: true, ok: 'Sair e descartar' });
       if (!ok) return;
@@ -118,9 +128,9 @@ function Chrome({ children }: { children: React.ReactNode }) {
   return (
     <div id="app" className="app">
       <aside className={'sidebar' + (sidebarOpen ? ' open' : '')} aria-label="Menu principal">
-        <Link className="brand" href="/painel" aria-label="Marca-Texto, ir para o painel">
+        <Link className="brand" href="/painel" aria-label="Greefy, ir para o painel">
           <span className="brand-mark" aria-hidden="true" />
-          <span className="brand-name">Marca-Texto</span>
+          <span className="brand-name">Greefy</span>
         </Link>
         <nav className="nav">
           {NAV.map((n, i) => {

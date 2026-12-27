@@ -9,12 +9,15 @@ import { parseEditalText, parseTopicsText } from './edital';
 import { buildSteps, pendingSteps, stepKey } from './roteiro';
 import { toast } from './toast';
 import { ApiError, Auth, api } from './api';
+import { Offline } from './offline/offline';
 import { Sync, normalizeData, resolveId as R, tmpId } from './sync';
 import type {
   Account, CalendarEvent, CycleConfig, CycleItem, CycleLogEntry, Essay, EssayCorrection, Plan, ProfileData, Review, ScheduleBlock, Session, Settings, Subject, Topic, Totals,
 } from './types';
 
 const SCHEMA = 1;
+/* nomes aceitos no campo "app" de um backup: o atual e o antigo, para não perder arquivos já exportados */
+const BACKUP_APPS = ['greefy', 'marca-texto'];
 
 export const COLORS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'];
 export const PROFILE_COLORS = ['#2f5bea', '#d6453d', '#1f8a5b', '#b97a00', '#6250d6', '#c2417a', '#0f7c8c', '#4a5568'];
@@ -116,8 +119,12 @@ let account: Account | null = null;
 let version = 0;
 
 /* loading: conferindo o login; anon: precisa entrar; ready: dados carregados;
-   offline: tem login, mas a API não respondeu */
-export type StoreStatus = 'loading' | 'anon' | 'ready' | 'offline';
+   offline: tem login, mas a API não respondeu; reduced: idem, com os flashcards
+   guardados no aparelho (há conta, mas não há dados: loaded continua false) */
+export type StoreStatus = 'loading' | 'anon' | 'ready' | 'offline' | 'reduced';
+
+/* ao abrir, quanto esperar por uma API que não responde antes de usar o que está guardado */
+const OPEN_WAIT = 6000;
 
 /* backup exportado pelo app (formato da versão original, com um perfil por conta) */
 export interface BackupProfile { id: string; name: string; data: ProfileData }
@@ -139,20 +146,41 @@ export const Store = {
   async init() {
     Auth.onUnauthorized(() => this.signedOut('Sua sessão expirou. Entre de novo.'));
     if (!Auth.token) { this.status = 'anon'; this.emit(); return; }
-    await this.reload();
+    await this.reload(OPEN_WAIT);
   },
-  async reload() {
+  /* wait: passado esse tempo, abre com os flashcards guardados, se houver */
+  async reload(wait = 0) {
+    const got = Promise.all([api.me(), api.data()]);
     try {
-      const [me, data] = await Promise.all([api.me(), api.data()]);
+      const late = wait ? new Promise<null>((ok) => setTimeout(ok, wait, null)) : got;
+      const first = await Promise.race([got, late]);
+      if (!first && await this.openSaved()) return;
+      const [me, data] = first || await got;
       this.adopt(me, data);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) return; // signedOut já cuidou
+      if (!cache && await this.openSaved()) return;
+      if (!Auth.token) return; // a sessão expirou enquanto lia o aparelho
       this.status = cache ? 'ready' : 'offline';
       this.error = (e as Error).message;
       this.emit();
       if (cache) toast(this.error, 'bad');
     }
   },
+  /* sem a API: mostra só os flashcards guardados neste aparelho */
+  async openSaved() {
+    if (this.status === 'reduced') return true;
+    const id = Auth.userId;
+    const saved = id ? await Offline.open(id).catch((e) => { console.error('[offline]', e); return null; }) : null;
+    if (!saved) return false;
+    if (!Auth.token) { Offline.stop(); return false; }
+    account = { ...saved, email: '' };
+    this.status = 'reduced';
+    this.emit();
+    return true;
+  },
+  /* os flashcards não usam os dados do Store, só a conta */
+  get flashReady() { return !!account && (this.loaded || this.status === 'reduced'); },
   async login(email: string, password: string) {
     const me = await api.login(email, password);
     this.adopt(me, await api.data());
@@ -177,15 +205,19 @@ export const Store = {
         onAccount: (a) => { account = a; },
         onError: (msg) => toast(msg, 'bad'),
       }, structuredClone(cache));
+      void Offline.start(me);
     }
     this.emit();
   },
   async logout() {
     await Sync.idle();
+    await Offline.erase();
     this.signedOut();
   },
+  /* sessão expirada também passa por aqui: os flashcards guardados esperam o próximo login */
   signedOut(message?: string) {
     Sync.stop();
+    Offline.stop();
     Auth.clear();
     account = null;
     cache = null;
@@ -217,6 +249,7 @@ export const Store = {
   },
   async deleteAccount() {
     await api.deleteAccount();
+    await Offline.erase();
     this.signedOut();
   },
 
@@ -867,21 +900,21 @@ export const Store = {
   },
 
   /* ---------- backup ----------
-     Mesmo formato da versão original (root + data por perfil), então o arquivo
-     exportado aqui também abre em versões antigas e vice-versa. */
+     Mesmo formato da versão original (root + data por perfil). A importação também
+     aceita os arquivos antigos, marcados com o nome anterior do app (BACKUP_APPS). */
   exportAll() {
     const me = this.me;
     const root = {
       version: SCHEMA, activeProfileId: me.id, theme: me.theme, challenges: [],
       profiles: [{ id: me.id, name: me.name, emoji: me.emoji || '', color: me.color || PROFILE_COLORS[0], pin: '', createdAt: me.createdAt, imported: false }],
     };
-    return JSON.stringify({ app: 'marca-texto', schema: SCHEMA, exportedAt: new Date().toISOString(), root, data: { [me.id]: this.d } }, null, 1);
+    return JSON.stringify({ app: 'greefy', schema: SCHEMA, exportedAt: new Date().toISOString(), root, data: { [me.id]: this.d } }, null, 1);
   },
   /* perfis de um arquivo de backup (os importados de outro aparelho ficam de fora) */
   backupProfiles(json: string): BackupProfile[] {
     let obj;
     try { obj = JSON.parse(json); } catch { throw new Error('O arquivo não é um JSON válido.'); }
-    if (obj?.app !== 'marca-texto' || !obj.root || !obj.data) throw new Error('Arquivo não é um backup do Marca-Texto.');
+    if (!BACKUP_APPS.includes(obj?.app) || !obj.root || !obj.data) throw new Error('Arquivo não é um backup do Greefy.');
     const profiles: { id: string; name: string; imported?: boolean }[] = Array.isArray(obj.root.profiles) ? obj.root.profiles : [];
     const list = profiles.filter((p) => !p.imported && obj.data[p.id]).map((p) => ({ id: p.id, name: p.name || 'Perfil', data: obj.data[p.id] }));
     if (!list.length) throw new Error('O backup não tem dados de nenhum perfil.');
@@ -899,6 +932,7 @@ export const Store = {
     await Sync.idle();
     Sync.stop();
     try { await api.resetData(); } finally { await this.reload(); }
+    void Offline.refresh();
   },
 };
 

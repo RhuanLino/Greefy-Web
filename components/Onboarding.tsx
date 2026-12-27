@@ -14,7 +14,7 @@ function Card({ children }: { children: React.ReactNode }) {
 }
 
 function Brand() {
-  return <div className="brand" style={{ padding: '0 0 18px', color: 'var(--ink)' }}><span className="brand-mark" /><span className="brand-name">Marca-Texto</span></div>;
+  return <div className="brand" style={{ padding: '0 0 18px', color: 'var(--ink)' }}><span className="brand-mark" /><span className="brand-name">Greefy</span></div>;
 }
 
 /* onRegistered: conta nova, segue para o primeiro plano */
@@ -116,7 +116,7 @@ export function PlanStep({ onDone }: { onDone: () => void }) {
         </div>
         <label className="check"><input type="checkbox" checked={f.example} onChange={(e) => setF({ ...f, example: e.target.checked })} /> Preencher com um edital de exemplo para testar (dá para apagar depois)</label>
         <button className="btn primary lg" type="submit">Criar plano</button>
-        <ImportBackupButton className="btn ghost" label="Já usava o Marca-Texto: importar backup" onDone={() => { router.push('/painel'); onDone(); }} />
+        <ImportBackupButton className="btn ghost" label="Já usava o Greefy: importar backup" onDone={() => { router.push('/painel'); onDone(); }} />
         <button className="btn ghost" type="button" onClick={() => { router.push('/painel'); onDone(); }}>Pular por enquanto</button>
       </form>
     </Card>

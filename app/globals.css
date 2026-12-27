@@ -1,5 +1,5 @@
 /* =========================================================
-   Marca-Texto: controle de estudos para concursos
+   Greefy: controle de estudos para concursos
    Tokens, layout e componentes
    ========================================================= */
 
@@ -770,6 +770,11 @@ button.fc-caret { cursor: pointer; }
 .fc-note-back { font-size: 14px; color: var(--ink-2); }
 
 /* estudo */
+.fc-toolbar .seg button:disabled, .fc-deck .icon-btn:disabled { opacity: .4; cursor: default; }
+.fc-device { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 18px; }
+.fc-device > div:first-child { flex: 1 1 280px; }
+.fc-device h3 { margin: 0 0 4px; font-family: var(--font-display); font-size: 16.5px; }
+.fc-device p { margin: 0; }
 .fc-study { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; height: calc(100dvh - 150px); min-height: 420px; }
 .fc-study-head { display: flex; align-items: center; gap: 8px; }
 .fc-study-head .icon-btn { flex: none; }

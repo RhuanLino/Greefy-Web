@@ -75,7 +75,7 @@ export function Competicao() {
           {ch.list && !list.length && (
             <section className="panel empty">
               <h3>Chame alguém para competir</h3>
-              <p>Crie um desafio com prazo, por exemplo: quem estuda mais horas até sexta, ou quem chega primeiro a 500 questões no mês. Convide pelo e-mail quem já tem conta no Marca-Texto.</p>
+              <p>Crie um desafio com prazo, por exemplo: quem estuda mais horas até sexta, ou quem chega primeiro a 500 questões no mês. Convide pelo e-mail quem já tem conta no Greefy.</p>
               <button className="btn primary" onClick={() => setNewChallenge(true)}>Criar desafio</button>
             </section>
           )}
@@ -204,7 +204,7 @@ function ChallengeModal({ onClose }: { onClose: () => void }) {
         <label className="field"><span>Fim</span><input className="input" type="date" value={f.end} onChange={(e) => set({ end: e.target.value })} /></label>
         <label className="field full"><span>Convidar pelo e-mail</span>
           <textarea className="input" rows={3} value={f.emails} placeholder="ana@exemplo.com, bruno@exemplo.com" onChange={(e) => set({ emails: e.target.value })} />
-          <small>Separe por vírgula ou um por linha. Cada pessoa precisa ter conta no Marca-Texto. Você entra automaticamente.</small>
+          <small>Separe por vírgula ou um por linha. Cada pessoa precisa ter conta no Greefy. Você entra automaticamente.</small>
         </label>
       </form>
     </Modal>
