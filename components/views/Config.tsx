@@ -209,7 +209,7 @@ function Notificacoes() {
           </label>
         </div>
         <div className="row end">
-          <button className="btn" type="button" onClick={() => show('Teste do Marca-Texto', 'Se você está vendo isto, os avisos estão funcionando.', { force: true, beep: 'end' })}>Testar aviso</button>
+          <button className="btn" type="button" onClick={() => show('Teste do Greefy', 'Se você está vendo isto, os avisos estão funcionando.', { force: true, beep: 'end' })}>Testar aviso</button>
           {perm !== 'granted' && perm !== 'unsupported' && (
             <button className="btn" type="button" onClick={async () => setPerm(await requestNotify())}>Permitir notificações do sistema</button>
           )}
@@ -300,10 +300,10 @@ function Backup() {
         <h2 className="section-title" style={{ margin: 0 }}>Backup</h2>
         <p className="small" style={{ margin: 0 }}>
           Os dados ficam guardados na sua conta, no servidor. O backup é um arquivo JSON com tudo isso, para guardar uma cópia ou levar para outra conta.
-          Ele também aceita os backups exportados pela versão antiga do Marca-Texto, que guardava os dados no navegador.
+          Ele também aceita os backups exportados pela versão antiga do Greefy, que guardava os dados no navegador.
         </p>
         <div className="row">
-          <button className="btn primary" onClick={() => U.download('marca-texto-backup-' + U.today() + '.json', Store.exportAll())}><Icon name="download" />Exportar backup completo</button>
+          <button className="btn primary" onClick={() => U.download('greefy-backup-' + U.today() + '.json', Store.exportAll())}><Icon name="download" />Exportar backup completo</button>
           <ImportBackupButton onDone={() => router.push('/painel')} />
         </div>
       </section>

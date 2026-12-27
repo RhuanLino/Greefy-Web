@@ -118,9 +118,9 @@ function Chrome({ children }: { children: React.ReactNode }) {
   return (
     <div id="app" className="app">
       <aside className={'sidebar' + (sidebarOpen ? ' open' : '')} aria-label="Menu principal">
-        <Link className="brand" href="/painel" aria-label="Marca-Texto, ir para o painel">
+        <Link className="brand" href="/painel" aria-label="Greefy, ir para o painel">
           <span className="brand-mark" aria-hidden="true" />
-          <span className="brand-name">Marca-Texto</span>
+          <span className="brand-name">Greefy</span>
         </Link>
         <nav className="nav">
           {NAV.map((n, i) => {

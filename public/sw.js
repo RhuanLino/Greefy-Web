@@ -1,6 +1,6 @@
 /* Service worker: deixa o app abrir sem internet e trata o clique nas notificações.
    Guarda só as páginas e os arquivos; os dados da conta vêm da API e nunca são guardados. */
-const CACHE = 'marca-texto-next-v1';
+const CACHE = 'greefy-web-v1';
 
 // telas guardadas logo na instalação (a casca de cada rota)
 const PAGES = [

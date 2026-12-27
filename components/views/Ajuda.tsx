@@ -32,7 +32,7 @@ const SECTIONS: Section[] = [
     id: 'comecar', group: 'Começo', title: 'Primeiros passos', icon: 'play',
     summary: 'O caminho do zero até o primeiro bloco de estudo.',
     blocks: [
-      'O Marca-Texto organiza a preparação para concursos em torno de um **ciclo de estudos**: uma fila de blocos que alterna as disciplinas, sem dia fixo. Você sempre faz o próximo bloco da fila, e o app cuida de marcar o edital e agendar as revisões.',
+      'O Greefy organiza a preparação para concursos em torno de um **ciclo de estudos**: uma fila de blocos que alterna as disciplinas, sem dia fixo. Você sempre faz o próximo bloco da fila, e o app cuida de marcar o edital e agendar as revisões.',
       { h: 'Do zero ao primeiro bloco' },
       {
         steps: [
@@ -556,7 +556,7 @@ const SECTIONS: Section[] = [
         ],
       },
       { h: 'Como convidar alguém' },
-      'A pessoa cria a própria conta no Marca-Texto. Depois, ao criar o desafio, informe o e-mail dela. Quem criou o desafio pode excluí-lo; os convidados podem sair dele.',
+      'A pessoa cria a própria conta no Greefy. Depois, ao criar o desafio, informe o e-mail dela. Quem criou o desafio pode excluí-lo; os convidados podem sair dele.',
     ],
   },
 

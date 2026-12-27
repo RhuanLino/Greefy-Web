@@ -1,6 +1,6 @@
-# Marca-Texto (Next.js)
+# Greefy (Next.js)
 
-Migração do Marca-Texto (controle de estudos para concursos) da versão em
+Migração do Greefy (controle de estudos para concursos) da versão em
 HTML/CSS/JS puro (pasta acima, `../index.html`) para Next.js com App Router,
 React e TypeScript.
 
@@ -151,7 +151,7 @@ Na instalação ele guarda todas as telas; depois, arquivos de `/_next/static/`
 vêm do cache e o resto vem da rede, com o cache como reserva. Uma redação
 aberta online fica disponível offline; uma nunca aberta cai no painel. Os
 dados em si vêm da API: sem servidor, o app mostra a tela de "sem conexão".
-# MarcaTexto-Web
+# Greefy-Web
 
 ## Flashcards sem internet
 

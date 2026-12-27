@@ -15,6 +15,8 @@ import type {
 } from './types';
 
 const SCHEMA = 1;
+/* nomes aceitos no campo "app" de um backup: o atual e o antigo, para não perder arquivos já exportados */
+const BACKUP_APPS = ['greefy', 'marca-texto'];
 
 export const COLORS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'];
 export const PROFILE_COLORS = ['#2f5bea', '#d6453d', '#1f8a5b', '#b97a00', '#6250d6', '#c2417a', '#0f7c8c', '#4a5568'];
@@ -826,21 +828,21 @@ export const Store = {
   },
 
   /* ---------- backup ----------
-     Mesmo formato da versão original (root + data por perfil), então o arquivo
-     exportado aqui também abre em versões antigas e vice-versa. */
+     Mesmo formato da versão original (root + data por perfil). A importação também
+     aceita os arquivos antigos, marcados com o nome anterior do app (BACKUP_APPS). */
   exportAll() {
     const me = this.me;
     const root = {
       version: SCHEMA, activeProfileId: me.id, theme: me.theme, challenges: [],
       profiles: [{ id: me.id, name: me.name, emoji: me.emoji || '', color: me.color || PROFILE_COLORS[0], pin: '', createdAt: me.createdAt, imported: false }],
     };
-    return JSON.stringify({ app: 'marca-texto', schema: SCHEMA, exportedAt: new Date().toISOString(), root, data: { [me.id]: this.d } }, null, 1);
+    return JSON.stringify({ app: 'greefy', schema: SCHEMA, exportedAt: new Date().toISOString(), root, data: { [me.id]: this.d } }, null, 1);
   },
   /* perfis de um arquivo de backup (os importados de outro aparelho ficam de fora) */
   backupProfiles(json: string): BackupProfile[] {
     let obj;
     try { obj = JSON.parse(json); } catch { throw new Error('O arquivo não é um JSON válido.'); }
-    if (obj?.app !== 'marca-texto' || !obj.root || !obj.data) throw new Error('Arquivo não é um backup do Marca-Texto.');
+    if (!BACKUP_APPS.includes(obj?.app) || !obj.root || !obj.data) throw new Error('Arquivo não é um backup do Greefy.');
     const profiles: { id: string; name: string; imported?: boolean }[] = Array.isArray(obj.root.profiles) ? obj.root.profiles : [];
     const list = profiles.filter((p) => !p.imported && obj.data[p.id]).map((p) => ({ id: p.id, name: p.name || 'Perfil', data: obj.data[p.id] }));
     if (!list.length) throw new Error('O backup não tem dados de nenhum perfil.');
