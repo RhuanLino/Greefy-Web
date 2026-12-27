@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Store } from '@/lib/store';
+import { Offline } from '@/lib/offline/offline';
 import { Timer } from '@/lib/timer';
 import { useStore } from '@/lib/useStore';
 import { toast } from '@/lib/toast';
@@ -62,6 +63,8 @@ function Conta() {
     setBusy(false);
   };
   const logout = async () => {
+    const unsent = await Offline.beforeLeave();
+    if (unsent && !(await dialogs.confirm(U.plural(unsent, 'resposta de flashcard ainda não foi enviada', 'respostas de flashcards ainda não foram enviadas') + ' ao servidor. Sair da conta apaga o que está guardado neste aparelho. Continuar?', { danger: true, ok: 'Sair e perder' }))) return;
     if (Timer.active && !(await dialogs.confirm('Há um cronômetro em andamento. Sair da conta vai descartá-lo. Continuar?', { danger: true, ok: 'Sair e descartar' }))) return;
     Timer.reset();
     await Store.logout();

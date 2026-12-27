@@ -124,7 +124,7 @@ export const Timer = {
     this.announceStart();
   },
   startText(): [title: string, body: string] {
-    const sub = Store.subject(state?.subjectId)?.name || '';
+    const sub = (Store.loaded && Store.subject(state?.subjectId)?.name) || '';
     const time = state?.target ? U.fmtMin(Math.round(state.target / 60)) : '';
     return [this.phaseLabel() + ' iniciado', [time, sub].filter(Boolean).join(', ') || 'Bom estudo!'];
   },

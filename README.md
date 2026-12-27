@@ -92,12 +92,14 @@ lib/
   challenges.ts           desafios e ranking da competição
   flashcards.ts           cliente dos flashcards (a API escolhe o cartão e o intervalo)
   flashText.ts            lacunas, Markdown, resposta digitada e importação
-  srs/                    motor de estudo dos flashcards sem internet (ainda não ligado às telas)
+  srs/                    motor de estudo dos flashcards sem internet
+  offline/                cópia dos flashcards no aparelho e fila de envio
   useStore.ts             hook que re-renderiza quando o Store salva
   toast.ts                avisos rápidos
   nav.ts                  menu e lista de telas
 components/
   AppShell.tsx            carrega os dados, tema, onboarding, menu, topo, popovers
+  OfflineShell.tsx        app aberto sem a API: só os flashcards guardados
   Onboarding.tsx          entrar/criar conta, sem conexão, primeiro plano
   BackupImport.tsx        importar backup JSON (com escolha de perfil)
   Dialogs.tsx             modais globais: plano, registrar estudo, perfil, confirmar
@@ -147,20 +149,46 @@ Como na versão original, só funcionam com o app aberto em alguma aba.
 
 Modo offline: `public/sw.js` é registrado só na build de produção
 (`npm run build && npm start`), para não atrapalhar o recarregamento do dev.
-Na instalação ele guarda todas as telas; depois, arquivos de `/_next/static/`
-vêm do cache e o resto vem da rede, com o cache como reserva. Uma redação
-aberta online fica disponível offline; uma nunca aberta cai no painel. Os
-dados em si vêm da API: sem servidor, o app mostra a tela de "sem conexão".
+Na instalação ele guarda as telas da lista `PAGES` com o JavaScript, o CSS e as
+fontes de cada uma, e troca tudo junto quando sai uma versão nova. As páginas vêm da
+rede, com a cópia como reserva se ela falhar ou demorar mais de 4 s. Tela nova: inclua
+em `PAGES`. Os dados em si vêm da API: sem servidor, o app mostra os flashcards
+guardados no aparelho (abaixo) ou, se não houver, a tela de "sem conexão".
 # Greefy-Web
 
 ## Flashcards sem internet
 
 `lib/srs/` repete no navegador as regras de estudo da API: virada do dia, FSRS e SM-2,
 limites diários, ordem dos cartões, desfazer e leech. Trabalha sobre o pacote de
-`GET /api/flashcards/offline` e não usa rede nem armazenamento. As telas ainda não o
-usam. No envio, a API refaz a conta, e o resultado dela é o que vale.
+`GET /api/flashcards/offline` e não usa rede nem armazenamento. No envio, a API refaz a conta, e o resultado dela é o que vale.
 
-Os testes comparam o motor com respostas reais da API, guardadas em
+`lib/offline/` guarda esse pacote, as mídias e a fila de respostas no IndexedDB, por
+conta (`db.ts`), e cuida do envio (`offline.ts`). A opção fica em Revisões > Flashcards (`flash/DevicePanel.tsx`).
+Com ela ligada, `lib/flashcards.ts` lê baralhos, estudo e mídias da cópia, com ou sem rede.
+Criar, editar, suspender, opções, "estudar mais" e números continuam na API, e a cópia é
+atualizada depois de cada mudança. Sem conexão, as telas desativam essas ações.
+
+Se a API falhar, ou não responder em 6 s na abertura, o `Store` fica em `reduced` e o
+`AppShell` mostra `OfflineShell.tsx`. Quando o envio volta a funcionar, o app inteiro abre
+sozinho, menos no meio de um baralho. O estudo tem um endereço só,
+`/revisoes/flashcards/estudar?baralho=<id>`, para o service worker poder guardá-lo.
+
+As regras:
+
+- Fica desligado até `Offline.enable()`, em cada aparelho, e exige HTTPS ou `localhost`.
+- A resposta é gravada antes de aparecer como feita. A fila sai em ordem, e reenviar é seguro.
+- Durante o estudo, as 5 últimas respostas esperam para poderem ser desfeitas. O que já foi enviado
+  não se desfaz.
+- O pacote é baixado ao abrir o app, ao voltar aos baralhos depois de 10 min e quando a conexão volta.
+- O pacote só é trocado com a fila vazia. Duas abas podem estudar juntas: quem grava sobre
+  uma cópia antiga relê e tenta de novo.
+- Sessão expirada mantém tudo para o próximo login na mesma conta. Sair da conta apaga, com
+  aviso se houver respostas por enviar.
+
+Os testes da fila usam `memoryDb.ts`, com as mesmas regras de `db.ts`, porque o Node não tem
+IndexedDB. Mudou um, mude o outro.
+
+Os testes de `lib/srs/` comparam o motor com respostas reais da API, guardadas em
 `lib/srs/fixtures.json`. Ao mudar uma regra de estudo na API, mude também `lib/srs/` e
 gere os casos de novo: rode `./gradlew test --tests '*SrsFixtureTests'` na API e copie
 `build/srs-fixtures.json` para `lib/srs/fixtures.json`.

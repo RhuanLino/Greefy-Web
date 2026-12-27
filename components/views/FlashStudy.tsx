@@ -1,17 +1,19 @@
 'use client';
 
-/* Estudo de um baralho. A API manda o cartão da vez e os intervalos de cada botão;
+/* Estudo de um baralho. O cartão da vez e os intervalos de cada botão vêm prontos, da API
+   ou da cópia no aparelho (lib/flashcards.ts decide);
    aqui ficam só a virada do cartão e o envio da resposta.
    No celular ocupa a tela inteira, com os botões ao alcance do polegar. */
 
-import { use, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ApiError } from '@/lib/api';
-import { flash, useDecks, type Rating, type Study, type StudyCard } from '@/lib/flashcards';
+import { useSearchParams } from 'next/navigation';
+import { flash, isConflict, useDecks, type Rating, type Study, type StudyCard } from '@/lib/flashcards';
 import { compareTyped, type DiffPart } from '@/lib/flashText';
+import { Offline } from '@/lib/offline/offline';
 import { Store } from '@/lib/store';
 import { toast } from '@/lib/toast';
-import { useStore } from '@/lib/useStore';
+import { useOffline, useStore } from '@/lib/useStore';
 import * as U from '@/lib/utils';
 import { NoteEditor } from '../flash/Editor';
 import { OcclusionView, Rich } from '../flash/Content';
@@ -27,10 +29,18 @@ const RATING_CLS = ['', 'again', 'hard', 'good', 'easy'];
 /* toque duplo em "Mostrar resposta" não pode cair num botão de resposta */
 const REVEAL_GUARD_MS = 300;
 
-export function FlashStudy({ params }: { params: Promise<{ id: string }> }) {
+export function FlashStudy() {
   useStore();
-  const { id } = use(params);
-  if (!Store.loaded || !Store.me) return null;
+  const id = useSearchParams().get('baralho') || '';
+  if (!Store.flashReady) return null;
+  if (!id) {
+    return (
+      <div className="fc-end">
+        <h2>Nenhum baralho escolhido</h2>
+        <Link className="btn primary lg" href="/revisoes/flashcards">Ver os baralhos</Link>
+      </div>
+    );
+  }
   return <Session key={id} deckId={id} />;
 }
 
@@ -50,7 +60,11 @@ function Session({ deckId }: { deckId: string }) {
 
   const show = useCallback((s: Study) => { setStudy(s); setTurn((t) => t + 1); setError(''); }, []);
   const load = useCallback(() => flash.study(deckId).then(show, (e: Error) => setError(e.message)), [deckId, show]);
-  useEffect(() => { load(); }, [load]);
+  // recém-aberto, espera um pouco o que veio de outros aparelhos
+  useEffect(() => { Offline.ready().then(() => (Store.loaded ? Offline.settle(2500) : null)).then(load); }, [load]);
+  useEffect(() => { Offline.hold(true); return () => Offline.hold(false); }, []);
+  // editar, suspender e estudar mais dependem da API
+  const net = useOffline().reachable && Store.loaded;
 
   /* uma ação por vez; conflito (409) quer dizer que a fila mudou: busca de novo */
   const run = async (fn: () => Promise<void>) => {
@@ -58,7 +72,7 @@ function Session({ deckId }: { deckId: string }) {
     lock.current = true; setBusy(true);
     try { await fn(); } catch (e) {
       toast((e as Error).message, 'bad');
-      if (e instanceof ApiError && (e.status === 409 || e.status === 404)) await load();
+      if (isConflict(e)) await load();
     } finally { lock.current = false; setBusy(false); }
   };
 
@@ -104,7 +118,7 @@ function Session({ deckId }: { deckId: string }) {
           {study && <CountsView study={study} />}
         </div>
         <button className="icon-btn" type="button" aria-label="Desfazer a última resposta" title="Desfazer (Z)" disabled={busy || !canUndo} onClick={undo}><Icon name="undo" /></button>
-        <button className="icon-btn" type="button" aria-label="Ações do cartão" aria-haspopup="true" disabled={busy || !card} onClick={(e) => setMenu(e.currentTarget)}><Icon name="more" /></button>
+        <button className="icon-btn" type="button" aria-label="Ações do cartão" title={net ? undefined : 'Precisa de internet'} aria-haspopup="true" disabled={busy || !card || !net} onClick={(e) => setMenu(e.currentTarget)}><Icon name="more" /></button>
       </header>
       <div className="fc-progress" role="progressbar" aria-label="Progresso desta sessão" aria-valuemin={0} aria-valuemax={100} aria-valuenow={U.pct(done, done + left)}>
         <i style={{ width: U.pct(done, done + left) + '%' }} />
@@ -117,7 +131,7 @@ function Session({ deckId }: { deckId: string }) {
       ) : card ? (
         <CardStage key={turn} card={card} busy={busy} onAnswer={answer} />
       ) : (
-        <Finished study={study} deckId={deckId} done={done} empty={deck?.totalCards === 0} run={run} reload={load} />
+        <Finished study={study} deckId={deckId} done={done} empty={deck?.totalCards === 0} net={net} run={run} reload={load} />
       )}
 
       {menu && card && (
@@ -260,8 +274,8 @@ function Diff({ parts, cls }: { parts: DiffPart[]; cls: string }) {
 }
 
 /* ---------- sem cartão agora ---------- */
-function Finished({ study, deckId, done, empty, run, reload }: {
-  study: Study; deckId: string; done: number; empty: boolean; run: (fn: () => Promise<void>) => Promise<void>; reload: () => Promise<void>;
+function Finished({ study, deckId, done, empty, net, run, reload }: {
+  study: Study; deckId: string; done: number; empty: boolean; net: boolean; run: (fn: () => Promise<void>) => Promise<void>; reload: () => Promise<void>;
 }) {
   const at = study.nextLearningAt;
   const [now, setNow] = useState(() => Date.now());
@@ -297,12 +311,12 @@ function Finished({ study, deckId, done, empty, run, reload }: {
       <h2><span className="hl">Baralho em dia</span></h2>
       <p>{done ? 'Você respondeu ' + U.plural(done, 'cartão', 'cartões') + ' nesta sessão. ' : ''}Por hoje é só: os próximos aparecem no dia certo.</p>
       <Link className="btn primary lg" href="/revisoes/flashcards">Voltar aos baralhos</Link>
-      <div className="fc-more">
+      {net && <div className="fc-more">
         <span className="muted small">Quer continuar?</span>
         <button className="btn sm" onClick={more(() => flash.extend(deckId, { newCards: 10 }))}>Mais 10 novos hoje</button>
         <button className="btn sm" onClick={more(() => flash.extend(deckId, { reviews: 50 }))}>Mais 50 revisões hoje</button>
         <button className="btn sm" onClick={more(() => flash.unbury(deckId))}>Mostrar os escondidos</button>
-      </div>
+      </div>}
     </div>
   );
 }

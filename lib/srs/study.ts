@@ -173,7 +173,7 @@ export class LocalStudy {
 
   private undoable(day: StudyDay) {
     const last = this.log[this.log.length - 1];
-    return last && !last.sent && last.date === day.today ? last : null;
+    return last && !last.sent && !last.sending && last.date === day.today ? last : null;
   }
 
   private isDue(c: OfflineCard, day: StudyDay) {

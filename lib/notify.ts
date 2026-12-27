@@ -195,5 +195,8 @@ export function startReminders() {
    para não guardar em cache os arquivos do servidor de desenvolvimento. */
 export function registerServiceWorker() {
   if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
-  navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }).catch(() => { /* sem offline */ });
+  navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' })
+    .then(() => navigator.serviceWorker.ready)
+    .then((r) => r.active?.postMessage('update')) // versão nova do site: guarda as páginas de novo
+    .catch(() => { /* sem offline */ });
 }

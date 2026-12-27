@@ -9,6 +9,7 @@ import { parseEditalText, parseTopicsText } from './edital';
 import { buildSteps, pendingSteps, stepKey } from './roteiro';
 import { toast } from './toast';
 import { ApiError, Auth, api } from './api';
+import { Offline } from './offline/offline';
 import { Sync, normalizeData, resolveId as R, tmpId } from './sync';
 import type {
   Account, CalendarEvent, CycleConfig, CycleItem, CycleLogEntry, Essay, EssayCorrection, Plan, ProfileData, Review, ScheduleBlock, Session, Settings, Subject, Topic, Totals,
@@ -116,8 +117,12 @@ let account: Account | null = null;
 let version = 0;
 
 /* loading: conferindo o login; anon: precisa entrar; ready: dados carregados;
-   offline: tem login, mas a API não respondeu */
-export type StoreStatus = 'loading' | 'anon' | 'ready' | 'offline';
+   offline: tem login, mas a API não respondeu; reduced: idem, com os flashcards
+   guardados no aparelho (há conta, mas não há dados: loaded continua false) */
+export type StoreStatus = 'loading' | 'anon' | 'ready' | 'offline' | 'reduced';
+
+/* ao abrir, quanto esperar por uma API que não responde antes de usar o que está guardado */
+const OPEN_WAIT = 6000;
 
 /* backup exportado pelo app (formato da versão original, com um perfil por conta) */
 export interface BackupProfile { id: string; name: string; data: ProfileData }
@@ -139,20 +144,41 @@ export const Store = {
   async init() {
     Auth.onUnauthorized(() => this.signedOut('Sua sessão expirou. Entre de novo.'));
     if (!Auth.token) { this.status = 'anon'; this.emit(); return; }
-    await this.reload();
+    await this.reload(OPEN_WAIT);
   },
-  async reload() {
+  /* wait: passado esse tempo, abre com os flashcards guardados, se houver */
+  async reload(wait = 0) {
+    const got = Promise.all([api.me(), api.data()]);
     try {
-      const [me, data] = await Promise.all([api.me(), api.data()]);
+      const late = wait ? new Promise<null>((ok) => setTimeout(ok, wait, null)) : got;
+      const first = await Promise.race([got, late]);
+      if (!first && await this.openSaved()) return;
+      const [me, data] = first || await got;
       this.adopt(me, data);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) return; // signedOut já cuidou
+      if (!cache && await this.openSaved()) return;
+      if (!Auth.token) return; // a sessão expirou enquanto lia o aparelho
       this.status = cache ? 'ready' : 'offline';
       this.error = (e as Error).message;
       this.emit();
       if (cache) toast(this.error, 'bad');
     }
   },
+  /* sem a API: mostra só os flashcards guardados neste aparelho */
+  async openSaved() {
+    if (this.status === 'reduced') return true;
+    const id = Auth.userId;
+    const saved = id ? await Offline.open(id).catch((e) => { console.error('[offline]', e); return null; }) : null;
+    if (!saved) return false;
+    if (!Auth.token) { Offline.stop(); return false; }
+    account = { ...saved, email: '' };
+    this.status = 'reduced';
+    this.emit();
+    return true;
+  },
+  /* os flashcards não usam os dados do Store, só a conta */
+  get flashReady() { return !!account && (this.loaded || this.status === 'reduced'); },
   async login(email: string, password: string) {
     const me = await api.login(email, password);
     this.adopt(me, await api.data());
@@ -177,15 +203,19 @@ export const Store = {
         onAccount: (a) => { account = a; },
         onError: (msg) => toast(msg, 'bad'),
       }, structuredClone(cache));
+      void Offline.start(me);
     }
     this.emit();
   },
   async logout() {
     await Sync.idle();
+    await Offline.erase();
     this.signedOut();
   },
+  /* sessão expirada também passa por aqui: os flashcards guardados esperam o próximo login */
   signedOut(message?: string) {
     Sync.stop();
+    Offline.stop();
     Auth.clear();
     account = null;
     cache = null;
@@ -217,6 +247,7 @@ export const Store = {
   },
   async deleteAccount() {
     await api.deleteAccount();
+    await Offline.erase();
     this.signedOut();
   },
 
@@ -860,6 +891,7 @@ export const Store = {
     await Sync.idle();
     Sync.stop();
     try { await api.resetData(); } finally { await this.reload(); }
+    void Offline.refresh();
   },
 };
 

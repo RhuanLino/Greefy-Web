@@ -386,7 +386,25 @@ const SECTIONS: Section[] = [
         ],
       },
       { tip: 'Um fato por cartão. "Prazo do mandado de segurança?" funciona melhor do que "Fale sobre mandado de segurança".' },
-      'Os flashcards precisam de internet e ainda não entram no backup em JSON.',
+      { h: 'Estudar sem internet' },
+      {
+        steps: [
+          'Com internet, abra a aba **Flashcards** e toque em **Usar sem internet neste aparelho**, abaixo dos baralhos. Faça isso em cada aparelho.',
+          'Sem conexão, abra o app normalmente: aparecem os seus baralhos, e dá para estudar e desfazer.',
+          'Quando a conexão voltar, as respostas são enviadas sozinhas com o app aberto. Embaixo dos baralhos aparece quantas ainda esperam o envio.',
+        ],
+      },
+      {
+        list: [
+          'Criar, editar e suspender cartões, estudar mais e ver os números continuam precisando de internet.',
+          'Imagens e áudios ficam guardados para os cartões novos, os que você está aprendendo e os que vencem em até 7 dias. Espere alguns instantes com internet depois de ligar.',
+          'Com a opção ligada, só dá para desfazer respostas que ainda não foram enviadas: as 5 últimas, enquanto você está no baralho.',
+          'O mesmo cartão respondido em dois aparelhos conta uma vez só: vale a resposta que chegar primeiro ao servidor, e o app avisa.',
+          'Sair da conta ou **Desligar** apaga os cartões do aparelho, com aviso se houver respostas por enviar. No servidor, tudo continua.',
+          'Precisa do app aberto por um endereço https.',
+        ],
+      },
+      'Os flashcards ainda não entram no backup em JSON.',
     ],
   },
   {

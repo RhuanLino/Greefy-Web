@@ -42,5 +42,6 @@ export interface OfflineReview { id: string; cardId: string; rating: Rating; tim
 export interface LogEntry {
   review: OfflineReview; deckId: string; date: string;
   before: Schedule; buried: string[]; tagged: boolean; suspended: boolean;
+  sending?: boolean; // em trânsito: a API pode já ter contado
   sent?: boolean; // já está no servidor: não dá mais para desfazer aqui
 }
