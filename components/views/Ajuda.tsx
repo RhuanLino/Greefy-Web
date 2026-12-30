@@ -81,7 +81,7 @@ const SECTIONS: Section[] = [
           '**Chip do cronômetro**: aparece quando há um cronômetro rodando. Clique para voltar a ele. O tempo também aparece no título da aba.',
           '**Lua**: alterna entre tema claro e escuro.',
           '**Sino**: notificações do app. Mostra um aviso quando os lembretes estão desligados.',
-          '**Avatar**: edita o seu perfil, abre a competição, a conta e o backup, e sai da conta.',
+          '**Seu perfil**: mostra seu nome, seu nível e um anel com o quanto já andou até o próximo. Clique para abrir ou editar o perfil, ver a competição, a conta e o backup, ou sair da conta.',
           '**Salvando... / Sem conexão**: aparece enquanto as alterações vão para o servidor ou quando ele não responde. Clique para tentar de novo.',
         ],
       },
@@ -564,18 +564,40 @@ const SECTIONS: Section[] = [
   },
   {
     id: 'competicao', group: 'Acompanhar', title: 'Competição', icon: 'trofeu', link: { href: '/competicao', label: 'Abrir Competição' },
-    summary: 'Desafios entre contas, seus números e conquistas.',
+    summary: 'Desafios entre contas, leaderboard, conquistas e seus números.',
     blocks: [
       {
         list: [
-          '**Seus números**: tempo, questões, acertos e dias seguidos de hoje, da semana, do mês ou de todo o período.',
+          '**Topo**: seu nível, suas medalhas e a sua semana. A tela usa a cor do seu perfil.',
           '**Desafios**: nome, medida (horas, questões, acertos, dias ou sessões), meta opcional, início, fim e os e-mails de quem vai competir. Ex.: quem estuda mais horas até sexta.',
-          '**Ranking de cada desafio**: calculado pelo servidor com as sessões de estudo de cada participante no período.',
-          '**Conquistas**: medalhas por marcas de estudo. Passe o mouse para ver o que cada uma pede.',
+          '**Tela do desafio**: clique num desafio para abrir. Ela muda conforme a medida: calendário e frequência para dias, tempo e ritmo para horas, certas e erradas para questões, pontaria para acertos e um muro de sessões. O dia a dia mostrado é só o seu; dos outros aparecem os totais do período.',
+          '**Leaderboard**: soma pontos pela posição em cada desafio com pelo menos dois participantes: 10 para o 1º lugar, 6 para o 2º, 3 para o 3º e 1 para quem pontuou fora do pódio. Entram as pessoas que dividem algum desafio com você.',
+          '**Conquistas**: medalhas de bronze, prata, ouro e diamante, mais os feitos especiais, com o quanto falta para a próxima.',
+          '**Meus números**: tempo, questões, acertos e dias estudados na semana, no mês ou em todo o período.',
         ],
       },
       { h: 'Como convidar alguém' },
       'A pessoa cria a própria conta no Greefy. Depois, ao criar o desafio, informe o e-mail dela. Quem criou o desafio pode excluí-lo; os convidados podem sair dele.',
+    ],
+  },
+  {
+    id: 'perfil', group: 'Acompanhar', title: 'Meu perfil', icon: 'perfil', link: { href: '/perfil', label: 'Abrir Meu perfil' },
+    summary: 'Nível, XP, constância e medalhas.',
+    blocks: [
+      'Abra pelo botão com seu nome, no canto superior direito, em "Ver meu perfil".',
+      'Você ganha XP ao estudar, e o XP faz subir de nível. A cada estudo registrado aparece uma tela com os dias da semana já feitos e o XP ganho; ao passar de nível, vem outra com uma mensagem.',
+      { h: 'De onde vem o XP' },
+      {
+        list: [
+          '**Tempo**: 1 XP por minuto, mais 10 por dia estudado.',
+          '**Questões**: 2 XP por acerto e 1 por erro.',
+          '**Revisões**: 15 XP por revisão feita. **Edital**: 20 por tópico com a teoria marcada.',
+          '**Simulados**: 50 XP cada. **Redações**: 60 por redação concluída.',
+        ],
+      },
+      'O nível é calculado a partir dos seus registros. Se você apagar um estudo, o XP dele sai junto.',
+      { h: 'Cor e ícone' },
+      'Em "Editar perfil" você troca nome, ícone e cor. A cor escolhida aparece no perfil, na Competição e nas telas de comemoração.',
     ],
   },
 

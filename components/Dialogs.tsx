@@ -16,6 +16,7 @@ import { timerPrefs } from '@/lib/timerPrefs';
 import { Icon } from './Icon';
 import { pendingSteps } from '@/lib/roteiro';
 import { PomodoroFields, PomodoroModal, TimerPrefsModal, pomoForm, savePomo } from './TimerSettings';
+import { EmojiPick, Modal, Swatches } from './ui';
 import { CompleteModal } from './CompleteModal';
 import { CycleSummaryModal, GenerateCycleModal } from './CycleDialogs';
 import { EmojiPick, Modal, Swatches, subjectName } from './ui';
