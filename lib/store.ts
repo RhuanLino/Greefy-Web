@@ -5,6 +5,8 @@
 
 import * as U from './utils';
 import * as C from './cycle';
+import * as P from './progress';
+import { achievementStats, achievements } from './achievements';
 import { parseEditalText, parseTopicsText } from './edital';
 import { buildSteps, pendingSteps, stepKey } from './roteiro';
 import { toast } from './toast';
@@ -112,6 +114,8 @@ function deepMerge(base: any, extra: any): any {
 }
 
 const listeners = new Set<() => void>();
+/* chamados a cada estudo registrado, por qualquer caminho (não em edições) */
+const loggers = new Set<(s: Session) => void>();
 let cache: ProfileData | null = null;
 let account: Account | null = null;
 let version = 0;
@@ -137,6 +141,9 @@ export const Store = {
   /* ---------- reatividade (para useSyncExternalStore) ---------- */
   subscribe(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; },
   getVersion() { return version; },
+  onLogged(fn: (s: Session) => void) { loggers.add(fn); return () => { loggers.delete(fn); }; },
+  /* toda sessão nova entra por aqui */
+  pushSession(s: Session) { this.d.sessions.push(s); loggers.forEach((fn) => fn(s)); },
   emit() { version++; listeners.forEach((fn) => { try { fn(); } catch (e) { console.error(e); } }); },
 
   /* ---------- login e carregamento ---------- */
@@ -389,7 +396,7 @@ export const Store = {
     sess.minutes = Math.max(0, Math.round(Number(sess.minutes) || 0));
     sess.right = Math.max(0, Number(sess.right) || 0);
     sess.wrong = Math.max(0, Number(sess.wrong) || 0);
-    d.sessions.push(sess);
+    this.pushSession(sess);
 
     if (markTopic && sess.topicId) {
       const t = this.topic(sess.subjectId, sess.topicId);
@@ -651,7 +658,7 @@ export const Store = {
     if (right || wrong) {
       r.right = right; r.wrong = wrong;
       // entra nas estatísticas de acerto como uma sessão de revisão sem tempo
-      this.d.sessions.push({
+      this.pushSession({
         id: tmpId(), planId: r.planId, subjectId: r.subjectId, topicId: r.topicId, date: U.today(), startTime: '', minutes: 0,
         type: 'revisao', right, wrong, pageFrom: '', pageTo: '', notes: '', createdAt: Date.now(), source: 'ciclo',
       });
@@ -791,21 +798,9 @@ export const Store = {
   clearNotifs() { this.d.notifications = []; this.commit(); },
 
   /* ---------- estatísticas ---------- */
-  minutesByDate(sessions: Session[]) { const m: Record<string, number> = {}; sessions.forEach((s) => { m[s.date] = (m[s.date] || 0) + s.minutes; }); return m; },
-  streak() {
-    const m = this.minutesByDate(this.d.sessions);
-    let day = U.today();
-    if (!m[day]) day = U.addDays(day, -1);
-    let n = 0;
-    while (m[day] > 0) { n++; day = U.addDays(day, -1); }
-    return n;
-  },
-  maxStreak() {
-    const days = Object.keys(this.minutesByDate(this.d.sessions)).sort();
-    let best = 0, cur = 0, prev: string | null = null;
-    days.forEach((d) => { cur = prev && U.diffDays(prev, d) === 1 ? cur + 1 : 1; best = Math.max(best, cur); prev = d; });
-    return best;
-  },
+  minutesByDate(sessions: Session[]) { return P.minutesByDate(sessions); },
+  streak() { return P.currentStreak(P.minutesByDate(this.d.sessions)); },
+  maxStreak() { return P.longestStreak(P.minutesByDate(this.d.sessions)); },
   totals(sessions: Session[]): Totals {
     const minutes = U.sum(sessions, (s) => s.minutes);
     const right = U.sum(sessions, (s) => s.right), wrong = U.sum(sessions, (s) => s.wrong);
@@ -827,36 +822,9 @@ export const Store = {
     return { total, done, pct: total ? Math.round((done / total) * 100) : 0 };
   },
 
-  /* conquistas calculadas a partir dos dados de um perfil */
-  achievements() {
-    const d = this.d;
-    const t = this.totals(d.sessions);
-    const hours = t.minutes / 60;
-    const maxS = this.maxStreak();
-    const reviewsDone = d.reviews.filter((r) => r.done).length;
-    let bestEdital = 0;
-    d.plans.forEach((p) => {
-      const subs = d.subjects.filter((s) => s.planId === p.id);
-      const tot = U.sum(subs, (s) => s.topics.length), dn = U.sum(subs, (s) => s.topics.filter((x) => x.teoria).length);
-      if (tot) bestEdital = Math.max(bestEdital, dn / tot);
-    });
-    return [
-      { id: 'first', icon: '1', title: 'Primeira sessão', desc: 'Registrar o primeiro estudo', ok: t.sessions >= 1 },
-      { id: 'h10', icon: '10', title: '10 horas', desc: '10 horas estudadas', ok: hours >= 10 },
-      { id: 'h50', icon: '50', title: '50 horas', desc: '50 horas estudadas', ok: hours >= 50 },
-      { id: 'h100', icon: '100', title: '100 horas', desc: '100 horas estudadas', ok: hours >= 100 },
-      { id: 'h500', icon: '500', title: '500 horas', desc: '500 horas estudadas', ok: hours >= 500 },
-      { id: 's7', icon: '7d', title: 'Semana firme', desc: '7 dias seguidos estudando', ok: maxS >= 7 },
-      { id: 's30', icon: '30d', title: 'Mês firme', desc: '30 dias seguidos estudando', ok: maxS >= 30 },
-      { id: 'q100', icon: 'Q', title: '100 questões', desc: 'Resolver 100 questões', ok: t.questions >= 100 },
-      { id: 'q1000', icon: 'Q+', title: '1.000 questões', desc: 'Resolver 1.000 questões', ok: t.questions >= 1000 },
-      { id: 'rev10', icon: 'R', title: 'Revisor', desc: 'Concluir 10 revisões', ok: reviewsDone >= 10 },
-      { id: 'ed50', icon: '½', title: 'Meio edital', desc: 'Estudar 50% do edital', ok: bestEdital >= 0.5 },
-      { id: 'ed100', icon: '✓', title: 'Edital fechado', desc: 'Estudar 100% do edital', ok: bestEdital >= 1 },
-      { id: 'essay', icon: 'Aa', title: 'Primeira redação', desc: 'Concluir uma redação', ok: d.essays.some((e) => e.status !== 'rascunho') },
-      { id: 'sim5', icon: 'S', title: 'Simulador', desc: 'Registrar 5 simulados', ok: d.simulados.length >= 5 },
-    ];
-  },
+  /* nível do perfil e conquistas, calculados a partir dos dados (lib/progress.ts e lib/achievements.ts) */
+  level() { return P.levelInfo(P.totalXp(this.d)); },
+  achievements() { return achievements(achievementStats(this.d)); },
 
   /* ---------- backup ----------
      Mesmo formato da versão original (root + data por perfil). A importação também

@@ -236,3 +236,25 @@ export function Tooltip() {
     </div>
   );
 }
+
+/* Colunas empilhadas em HTML (ex.: certas e erradas por dia). Precisa de legenda. */
+export function StackBars({ data, series, label, height = 190, unit = '' }: {
+  data: { label: string; tipTitle: string; tip: string; values: number[] }[]; series: { label: string; color: string }[]; label: string; height?: number; unit?: string;
+}) {
+  const max = niceMax(Math.max(...data.map((d) => U.sum(d.values)), 1));
+  const every = Math.ceil(data.length / 10);
+  return (
+    <div>
+      <div className="stackbars" role="img" aria-label={label} style={{ height }}>
+        <span className="top">{U.fmtNum(max)} {unit}</span>
+        {data.map((d, i) => (
+          <div key={i} className="col" data-tip-title={d.tipTitle} data-tip={d.tip}>
+            <div className="pile">{d.values.map((v, k) => (v > 0 ? <i key={k} style={{ height: (v / max) * 100 + '%', background: series[k].color }} /> : null))}</div>
+            <small>{i % every === 0 ? d.label : ''}</small>
+          </div>
+        ))}
+      </div>
+      <div className="legend">{series.map((s) => <span key={s.label}><i className="dot" style={{ background: s.color }} />{s.label}</span>)}</div>
+    </div>
+  );
+}

@@ -8,7 +8,7 @@ const CACHE = 'greefy-web-v2';
    arquivos dela. */
 const PAGES = [
   '/painel', '/estudar', '/cronometro', '/plano', '/edital', '/revisoes', '/revisoes/flashcards', '/revisoes/flashcards/estudar',
-  '/cronograma', '/horarios', '/historico', '/estatisticas', '/simulados', '/redacoes', '/competicao', '/ajuda',
+  '/cronograma', '/horarios', '/historico', '/estatisticas', '/simulados', '/redacoes', '/competicao', '/perfil', '/ajuda',
   '/config', '/config/conta', '/config/estudo', '/config/notificacoes', '/config/ia', '/config/backup',
 ];
 const ASSETS = ['/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png'];
