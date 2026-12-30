@@ -4,15 +4,17 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Decks, deckRows, deckSubtree, flash, useDecks, type Deck, type DeckOptions, type FlashStats, type Note } from '@/lib/flashcards';
+import { Decks, deckRows, deckSubtree, flash, studyHref, useDecks, type Deck, type DeckOptions, type FlashStats, type Note } from '@/lib/flashcards';
 import { parseImport, plainText } from '@/lib/flashText';
 import { Store } from '@/lib/store';
 import { toast } from '@/lib/toast';
-import { useStore } from '@/lib/useStore';
+import { Offline } from '@/lib/offline/offline';
+import { useOffline, useStore } from '@/lib/useStore';
 import * as U from '@/lib/utils';
 import { SubjectSelect, useDialogs } from '../Dialogs';
 import { Bars, Donut } from '../charts';
 import { DeckSelect, NoteEditor } from '../flash/Editor';
+import { DevicePanel } from '../flash/DevicePanel';
 import { Icon } from '../Icon';
 import { Modal, Popover, SubjectDot } from '../ui';
 
@@ -35,13 +37,16 @@ export function Flashcards() {
 
 function Home() {
   const decks = useDecks();
-  const [tab, setTab] = useState<Tab>(memo.tab);
+  const net = useOffline().reachable; // sem a API, só ver os baralhos e estudar
+  const [picked, setTab] = useState<Tab>(memo.tab);
+  const tab = net ? picked : 'baralhos';
   const [browseDeck, setBrowseDeck] = useState('');
   const [open, setOpen] = useState<Open | null>(null);
   const [changes, setChanges] = useState(0); // avisa a lista de cartões que algo mudou
   const close = useCallback(() => setOpen(null), []);
   const changed = useCallback(() => { setChanges((n) => n + 1); Decks.load(); }, []);
-  useEffect(() => { memo.tab = tab; }, [tab]);
+  useEffect(() => { memo.tab = picked; }, [picked]);
+  useEffect(() => { Offline.touch(); }, []);
 
   const list = decks.list;
   if (!list) {
@@ -66,15 +71,16 @@ function Home() {
       <div className="toolbar fc-toolbar">
         <div className="seg">
           {([['baralhos', 'Baralhos'], ['cartoes', 'Cartões'], ['numeros', 'Números']] as const).map(([v, l]) => (
-            <button key={v} className={tab === v ? 'on' : ''} aria-pressed={tab === v} onClick={() => setTab(v)}>{l}</button>
+            <button key={v} className={tab === v ? 'on' : ''} aria-pressed={tab === v} disabled={!net && v !== 'baralhos'} title={!net && v !== 'baralhos' ? 'Precisa de internet' : undefined} onClick={() => setTab(v)}>{l}</button>
           ))}
         </div>
         <span className="spacer" />
-        {tab === 'baralhos' && <button className="btn" onClick={() => setOpen({ kind: 'deck' })}>Novo baralho</button>}
-        <button className="btn primary" onClick={() => setOpen({ kind: 'note', deckId: (tab === 'cartoes' && browseDeck) || first })}><Icon name="plus" />Novo cartão</button>
+        {tab === 'baralhos' && <button className="btn" disabled={!net} onClick={() => setOpen({ kind: 'deck' })}>Novo baralho</button>}
+        <button className="btn primary" disabled={!net} onClick={() => setOpen({ kind: 'note', deckId: (tab === 'cartoes' && browseDeck) || first })}><Icon name="plus" />Novo cartão</button>
       </div>
 
-      {tab === 'baralhos' && <DeckList decks={list} onOpen={setOpen} onBrowse={(id) => { setBrowseDeck(id); setTab('cartoes'); }} />}
+      {tab === 'baralhos' && <DeckList decks={list} net={net} onOpen={setOpen} onBrowse={(id) => { setBrowseDeck(id); setTab('cartoes'); }} />}
+      {tab === 'baralhos' && <DevicePanel />}
       {tab === 'cartoes' && <Browser deckId={browseDeck} onDeck={setBrowseDeck} decks={list} changes={changes} onChanged={changed} onEdit={(n) => setOpen({ kind: 'note', deckId: n.deckId, noteId: n.id })} />}
       {tab === 'numeros' && <Numbers />}
 
@@ -87,7 +93,7 @@ function Home() {
 }
 
 /* ---------- baralhos ---------- */
-function DeckList({ decks, onOpen, onBrowse }: { decks: Deck[]; onOpen: (o: Open) => void; onBrowse: (id: string) => void }) {
+function DeckList({ decks, net, onOpen, onBrowse }: { decks: Deck[]; net: boolean; onOpen: (o: Open) => void; onBrowse: (id: string) => void }) {
   const dialogs = useDialogs();
   const [collapsed, setCollapsed] = useState(memo.collapsed);
   const [menu, setMenu] = useState<{ deck: Deck; anchor: HTMLElement } | null>(null);
@@ -114,7 +120,7 @@ function DeckList({ decks, onOpen, onBrowse }: { decks: Deck[]; onOpen: (o: Open
               {children > 0
                 ? <button type="button" className={'fc-caret' + (collapsed.has(deck.id) ? '' : ' open')} aria-expanded={!collapsed.has(deck.id)} aria-label={'Sub-baralhos de ' + deck.name} onClick={() => toggle(deck.id)}><Icon name="right" /></button>
                 : <span className="fc-caret" />}
-              <Link className="fc-deck-main" href={'/revisoes/flashcards/' + encodeURIComponent(deck.id)}>
+              <Link className="fc-deck-main" href={studyHref(deck.id)}>
                 <span className="fc-deck-name"><SubjectDot s={Store.subject(deck.subjectId || undefined)} /><span>{deck.name}</span></span>
                 <span className="fc-deck-counts num">
                   {n ? <>
@@ -124,8 +130,8 @@ function DeckList({ decks, onOpen, onBrowse }: { decks: Deck[]; onOpen: (o: Open
                   </> : <span className="muted">{deck.totalCards ? 'Em dia, ' + U.plural(deck.totalCards, 'cartão', 'cartões') : 'Sem cartões'}</span>}
                 </span>
               </Link>
-              {n > 0 && <Link className="btn mark sm fc-go" href={'/revisoes/flashcards/' + encodeURIComponent(deck.id)} tabIndex={-1} aria-hidden="true"><Icon name="play" />Estudar</Link>}
-              <button type="button" className="icon-btn" aria-haspopup="true" aria-label={'Ações de ' + deck.name} onClick={(e) => setMenu({ deck, anchor: e.currentTarget })}><Icon name="more" /></button>
+              {n > 0 && <Link className="btn mark sm fc-go" href={studyHref(deck.id)} tabIndex={-1} aria-hidden="true"><Icon name="play" />Estudar</Link>}
+              <button type="button" className="icon-btn" disabled={!net} title={net ? undefined : 'Precisa de internet'} aria-haspopup="true" aria-label={'Ações de ' + deck.name} onClick={(e) => setMenu({ deck, anchor: e.currentTarget })}><Icon name="more" /></button>
             </li>
           );
         })}

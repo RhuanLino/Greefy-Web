@@ -8,7 +8,7 @@ const display = Familjen_Grotesk({ weight: ['500', '600', '700'], subsets: ['lat
 const sheet = Literata({ subsets: ['latin'], axes: ['opsz'], variable: '--nf-sheet' });
 
 export const metadata: Metadata = {
-  title: { default: 'Marca-Texto | Controle de estudos para concursos', template: '%s | Marca-Texto' },
+  title: { default: 'Greefy | Controle de estudos para concursos', template: '%s | Greefy' },
   description: 'Controle de estudos para concursos: ciclo, edital verticalizado, cronograma, pomodoro, revisões, simulados, redações e competição entre contas.',
   manifest: '/manifest.webmanifest',
   icons: { icon: '/icons/icon.svg', apple: '/icons/icon-192.png' },

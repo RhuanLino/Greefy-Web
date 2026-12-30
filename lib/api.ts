@@ -21,23 +21,29 @@ export const Auth = {
     if (token === undefined) { try { token = localStorage.getItem(TOKEN_KEY); } catch { token = null; } }
     return token;
   },
+  /* conta do token guardado, para achar os dados dela no aparelho sem falar com a API */
+  get userId(): string | null {
+    try { return JSON.parse(atob(Auth.token!.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub || null; } catch { return null; }
+  },
   set(t: string) { token = t; try { localStorage.setItem(TOKEN_KEY, t); } catch { /* fica só em memória */ } },
   clear() { token = null; try { localStorage.removeItem(TOKEN_KEY); } catch { /* ok */ } },
   /* chamado quando a API recusa o token (expirado ou conta apagada) */
   onUnauthorized(fn: (() => void) | null) { onUnauthorized = fn; },
 };
 
+const NO_NET = 'Sem conexão com o servidor. Confira a internet ou se a API está no ar.';
+
 /* body: objeto (vai como JSON) ou arquivo (vai como está, com o próprio tipo) */
-async function send(method: string, path: string, body?: unknown, auth = true): Promise<Response> {
+async function send(method: string, path: string, body?: unknown, auth = true, signal?: AbortSignal): Promise<Response> {
   const headers: Record<string, string> = {};
   const file = body instanceof Blob;
   if (body !== undefined) headers['Content-Type'] = file ? body.type : 'application/json';
   if (auth && Auth.token) headers.Authorization = 'Bearer ' + Auth.token;
   let res: Response;
   try {
-    res = await fetch(API_URL + path, { method, headers, body: body === undefined ? undefined : file ? body : JSON.stringify(body) });
+    res = await fetch(API_URL + path, { method, headers, body: body === undefined ? undefined : file ? body : JSON.stringify(body), signal });
   } catch {
-    throw new ApiError(0, 'Sem conexão com o servidor. Confira a internet ou se a API está no ar.');
+    throw new ApiError(0, NO_NET);
   }
   if (res.status === 401 && auth) {
     Auth.clear();
@@ -53,15 +59,21 @@ async function send(method: string, path: string, body?: unknown, auth = true): 
   return res;
 }
 
-async function request<T>(method: string, path: string, body?: unknown, auth = true): Promise<T> {
-  const res = await send(method, path, body, auth);
-  const text = res.status === 204 ? '' : await res.text();
-  return (text ? JSON.parse(text) : undefined) as T;
+/* limit: desiste depois desse tempo (ms), como se não houvesse conexão */
+async function request<T>(method: string, path: string, body?: unknown, auth = true, limit = 0): Promise<T> {
+  const abort = new AbortController();
+  const timer = limit ? setTimeout(() => abort.abort(), limit) : undefined;
+  try {
+    const res = await send(method, path, body, auth, abort.signal);
+    let text = '';
+    if (res.status !== 204) { try { text = await res.text(); } catch { throw new ApiError(0, NO_NET); } } // caiu no meio
+    return (text ? JSON.parse(text) : undefined) as T;
+  } finally { clearTimeout(timer); }
 }
 
 export const http = {
-  get: <T>(path: string) => request<T>('GET', path),
-  post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
+  get: <T>(path: string, limit?: number) => request<T>('GET', path, undefined, true, limit),
+  post: <T>(path: string, body?: unknown, limit?: number) => request<T>('POST', path, body ?? {}, true, limit),
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
   del: <T = void>(path: string) => request<T>('DELETE', path),

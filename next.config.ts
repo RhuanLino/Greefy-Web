@@ -11,9 +11,12 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return apiProxy ? [{ source: "/api/:path*", destination: `${apiProxy}/api/:path*` }] : [];
   },
-  // endereço antigo dos flashcards, antes de virarem aba de Revisões
+  // endereços antigos dos flashcards: antes de virarem aba de Revisões, e do estudo com o baralho no caminho
   async redirects() {
-    return [{ source: "/flashcards/:path*", destination: "/revisoes/flashcards/:path*", permanent: false }];
+    return [
+      { source: "/flashcards/:path*", destination: "/revisoes/flashcards/:path*", permanent: false },
+      { source: "/revisoes/flashcards/:id([0-9a-f-]{36})", destination: "/revisoes/flashcards/estudar?baralho=:id", permanent: false },
+    ];
   },
   // service worker sempre atualizado e sem cache do navegador (guia de PWA do Next)
   async headers() {

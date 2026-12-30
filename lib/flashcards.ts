@@ -1,11 +1,14 @@
 'use client';
 
-/* Flashcards (baralhos, notas e estudo). Ficam só na API, que escolhe o cartão da vez
-   e calcula os intervalos (FSRS ou SM-2); por isso não passam pelo Store nem pelo Sync.
+/* Flashcards (baralhos, notas e estudo). Ficam na API, que escolhe o cartão da vez e
+   calcula os intervalos (FSRS ou SM-2); por isso não passam pelo Store nem pelo Sync.
+   Quem liga o uso sem internet estuda sobre uma cópia no aparelho (lib/offline).
    Os formatos seguem os DTOs Flash* da Greefy API. */
 
 import { useEffect, useSyncExternalStore } from 'react';
 import { ApiError, http } from './api';
+import { Offline } from './offline/offline';
+import { StudyConflict } from './srs/study';
 import { Store } from './store';
 import { Sync, isTmp } from './sync';
 import type { Segment } from './flashText';
@@ -68,6 +71,10 @@ export interface FlashStats {
   cards: { newCards: number; learning: number; young: number; mature: number; suspended: number; total: number };
 }
 
+/* tela de estudo: um endereço só, para abrir sem internet (public/sw.js) */
+export const STUDY_PATH = '/revisoes/flashcards/estudar';
+export const studyHref = (deckId: string) => STUDY_PATH + '?baralho=' + encodeURIComponent(deckId);
+
 const BASE = '/api/flashcards';
 const enc = encodeURIComponent;
 const query = (o: Record<string, string | number | undefined>) => {
@@ -86,32 +93,49 @@ async function realId(id?: string | null) {
 const deckBody = async (d: DeckInput) => ({ ...d, name: d.name.trim(), parentId: d.parentId || null, planId: await realId(d.planId), subjectId: await realId(d.subjectId) });
 const noteBody = async (n: NoteInput) => ({ deckId: n.deckId, topicId: await realId(n.topicId), type: n.type, fields: n.fields, tags: n.tags });
 
+/* Com o uso sem internet ligado neste aparelho, baralhos e estudo vêm da cópia guardada
+   (lib/offline), sempre: assim é uma conta só, com ou sem rede. O resto continua na API,
+   e a cópia é atualizada em seguida. */
+const onDevice = async () => { await Offline.ready(); return Offline.enabled; };
+const UPDATE_WAIT = 10_000;
+/* mudança na API: espera a cópia ficar igual, para a tela não mostrar o que havia antes */
+async function changed<T>(p: Promise<T>): Promise<T> {
+  const out = await p;
+  void Offline.refresh();
+  await Offline.settle(UPDATE_WAIT);
+  return out;
+}
+
+/* a fila mudou: a tela busca o cartão da vez de novo */
+export const isConflict = (e: unknown) => e instanceof StudyConflict || (e instanceof ApiError && (e.status === 409 || e.status === 404));
+
 export const flash = {
-  decks: () => http.get<Deck[]>(BASE + '/decks'),
-  createDeck: async (d: DeckInput) => http.post<Deck>(BASE + '/decks', await deckBody(d)),
-  updateDeck: async (id: string, d: DeckInput) => http.put<Deck>(BASE + '/decks/' + enc(id), await deckBody(d)),
-  deleteDeck: (id: string) => http.del(BASE + '/decks/' + enc(id)),
+  decks: async () => (await onDevice() ? Offline.decks() : http.get<Deck[]>(BASE + '/decks')),
+  createDeck: async (d: DeckInput) => changed(http.post<Deck>(BASE + '/decks', await deckBody(d))),
+  updateDeck: async (id: string, d: DeckInput) => changed(http.put<Deck>(BASE + '/decks/' + enc(id), await deckBody(d))),
+  deleteDeck: (id: string) => changed(http.del(BASE + '/decks/' + enc(id))),
   options: (id: string) => http.get<{ options: DeckOptions; own: boolean; inheritedFrom: string | null }>(BASE + '/decks/' + enc(id) + '/options'),
-  saveOptions: (id: string, o: DeckOptions) => http.put<unknown>(BASE + '/decks/' + enc(id) + '/options', o),
-  clearOptions: (id: string) => http.del<unknown>(BASE + '/decks/' + enc(id) + '/options'),
-  extend: (id: string, more: { newCards?: number; reviews?: number }) => http.post<Deck>(BASE + '/decks/' + enc(id) + '/extend', more),
-  unbury: (id: string) => http.post<Deck>(BASE + '/decks/' + enc(id) + '/unbury'),
+  saveOptions: (id: string, o: DeckOptions) => changed(http.put<unknown>(BASE + '/decks/' + enc(id) + '/options', o)),
+  clearOptions: (id: string) => changed(http.del<unknown>(BASE + '/decks/' + enc(id) + '/options')),
+  extend: (id: string, more: { newCards?: number; reviews?: number }) => changed(http.post<Deck>(BASE + '/decks/' + enc(id) + '/extend', more)),
+  unbury: (id: string) => changed(http.post<Deck>(BASE + '/decks/' + enc(id) + '/unbury')),
 
   notes: (f: { deckId?: string; q?: string; tag?: string; state?: string; page?: number; size?: number }) =>
     http.get<{ items: Note[]; total: number; page: number; size: number }>(BASE + '/notes' + query(f)),
   note: (id: string) => http.get<Note>(BASE + '/notes/' + enc(id)),
-  createNote: async (n: NoteInput) => http.post<Note>(BASE + '/notes', await noteBody(n)),
-  createNotes: async (list: NoteInput[]) => http.post<Note[]>(BASE + '/notes/batch', await Promise.all(list.map(noteBody))),
-  updateNote: async (id: string, n: NoteInput) => http.put<Note>(BASE + '/notes/' + enc(id), await noteBody(n)),
-  deleteNote: (id: string) => http.del(BASE + '/notes/' + enc(id)),
+  // criar não espera a cópia: quem cria costuma criar vários em seguida
+  createNote: async (n: NoteInput) => { const out = await http.post<Note>(BASE + '/notes', await noteBody(n)); void Offline.refresh(); return out; },
+  createNotes: async (list: NoteInput[]) => { const out = await http.post<Note[]>(BASE + '/notes/batch', await Promise.all(list.map(noteBody))); void Offline.refresh(); return out; },
+  updateNote: async (id: string, n: NoteInput) => changed(http.put<Note>(BASE + '/notes/' + enc(id), await noteBody(n))),
+  deleteNote: (id: string) => changed(http.del(BASE + '/notes/' + enc(id))),
   tags: () => http.get<string[]>(BASE + '/tags'),
 
-  study: (deckId: string) => http.get<Study>(BASE + '/decks/' + enc(deckId) + '/study'),
+  study: async (deckId: string) => (await onDevice() ? Offline.study(deckId) : http.get<Study>(BASE + '/decks/' + enc(deckId) + '/study')),
   /* reps identifica a resposta: reenviar a mesma dá 409 em vez de contar duas vezes */
-  answer: (card: StudyCard, rating: Rating, timeMs: number, deckId: string) =>
-    http.post<{ leech: boolean; next: Study }>(BASE + '/cards/' + enc(card.id) + '/answer', { rating, timeMs: Math.max(0, Math.round(timeMs)), deckId, reps: card.reps }),
-  undo: (deckId: string) => http.post<Study>(BASE + '/study/undo' + query({ deckId })),
-  patchCard: (id: string, p: { suspended?: boolean; buried?: boolean; flag?: number }) => http.patch<Card>(BASE + '/cards/' + enc(id), p),
+  answer: async (card: StudyCard, rating: Rating, timeMs: number, deckId: string): Promise<{ leech: boolean; next: Study }> =>
+    await onDevice() ? Offline.answer(card, rating, timeMs, deckId) : http.post<{ leech: boolean; next: Study }>(BASE + '/cards/' + enc(card.id) + '/answer', { rating, timeMs: Math.max(0, Math.round(timeMs)), deckId, reps: card.reps }),
+  undo: async (deckId: string) => await onDevice() ? Offline.undo(deckId) : http.post<Study>(BASE + '/study/undo' + query({ deckId })),
+  patchCard: (id: string, p: { suspended?: boolean; buried?: boolean; flag?: number }) => changed(http.patch<Card>(BASE + '/cards/' + enc(id), p)),
 
   stats: (deckId = '', days = 30) => http.get<FlashStats>(BASE + '/stats' + query({ deckId, days })),
   upload: (file: File) => http.post<{ id: string; name: string }>(BASE + '/media' + query({ name: file.name.slice(0, 200) }), file),
@@ -132,7 +156,9 @@ export function loadMedia(id: string): Promise<Media> {
   }
   let p = media.get(id);
   if (!p) {
-    p = http.blob(BASE + '/media/' + enc(id)).then((b) => ({ url: URL.createObjectURL(b), type: b.type }));
+    p = Offline.ready().then(() => Offline.media(id)).catch(() => null)
+      .then((saved) => saved || http.blob(BASE + '/media/' + enc(id)))
+      .then((b) => ({ url: URL.createObjectURL(b), type: b.type }));
     media.set(id, p);
     p.catch(() => media.delete(id)); // falhou: tenta de novo na próxima vez
   }
@@ -210,6 +236,15 @@ export const Decks = {
     emit();
   },
 };
+
+/* a cópia do aparelho mudou (resposta, pacote novo, ligar ou desligar): refaz a lista em uso */
+let seen = '';
+Offline.subscribe(() => {
+  const now = Offline.enabled ? 'v' + Offline.rev : '';
+  if (now === seen) return;
+  seen = now;
+  if (listeners.size) void Decks.load();
+});
 
 /* várias telas abertas juntas pedem a lista ao mesmo tempo: um pedido só */
 const loadOnce = () => (loading ??= Decks.load().finally(() => { loading = null; }));

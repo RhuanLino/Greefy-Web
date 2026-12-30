@@ -7,18 +7,22 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Store } from '@/lib/store';
+import { PROFILE_COLORS, Store } from '@/lib/store';
 import { Sync } from '@/lib/sync';
+import { Offline } from '@/lib/offline/offline';
 import { Timer, useTimer } from '@/lib/timer';
 import { useStore } from '@/lib/useStore';
 import { toast } from '@/lib/toast';
 import { notifyPermission, registerServiceWorker, startReminders, unlockAudio } from '@/lib/notify';
-import { fmtDateTime } from '@/lib/utils';
+import { fmtDateTime, fmtNum, plural } from '@/lib/utils';
 import { BOTTOM, NAV, viewById } from '@/lib/nav';
+import { Celebration } from './Celebration';
 import { DialogsProvider, useDialogs } from './Dialogs';
 import { Icon } from './Icon';
+import { OfflineShell } from './OfflineShell';
 import { AuthScreen, OfflineScreen, PlanStep } from './Onboarding';
 import { Avatar, Popover, Toaster } from './ui';
+import { LevelRing } from './progress';
 import { Tooltip } from './charts';
 import { TimerPip } from './TimerPip';
 
@@ -27,7 +31,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     Store.init();
     Timer.load();
     registerServiceWorker();
-    return unlockAudio();
+    const quiet = unlockAudio();
+    const watch = Offline.subscribe(() => {
+      const n = Offline.takeIgnored();
+      if (n) toast(plural(n, 'resposta de flashcard não contou: o cartão já tinha sido respondido ou mudou', 'respostas de flashcards não contaram: os cartões já tinham sido respondidos ou mudaram') + ' em outro aparelho.', 'mark');
+    });
+    return () => { quiet(); watch(); };
   }, []);
   return (
     <DialogsProvider>
@@ -55,6 +64,7 @@ function Gate({ children }: { children: React.ReactNode }) {
 
   const hidden = <div hidden>{children}</div>;
   if (Store.status === 'loading') return <><div className="onboard"><p className="muted">Carregando seus dados...</p></div>{hidden}</>;
+  if (Store.status === 'reduced') return <><OfflineShell />{hidden}</>;
   if (Store.status === 'offline') return <><OfflineScreen />{hidden}</>;
   if (Store.status === 'anon' || !Store.loaded) return <><AuthScreen onRegistered={() => setFirstPlan(true)} />{hidden}</>;
   if (firstPlan) return <><PlanStep onDone={() => setFirstPlan(false)} />{hidden}</>;
@@ -96,6 +106,9 @@ function Chrome({ children }: { children: React.ReactNode }) {
   const unread = Store.d.notifications.some((n) => !n.read);
   const pending = plan ? Store.pendingReviews().length : 0;
 
+  const level = Store.level();
+  const toNext = 'Faltam ' + fmtNum(level.left) + ' XP para o nível ' + (level.level + 1);
+
   // fecha o menu e popovers ao trocar de tela
   const [lastPath, setLastPath] = useState(pathname);
   if (lastPath !== pathname) { setLastPath(pathname); setSidebarOpen(false); setPop(null); }
@@ -106,6 +119,8 @@ function Chrome({ children }: { children: React.ReactNode }) {
   };
 
   const logout = async () => {
+    const unsent = await Offline.beforeLeave();
+    if (unsent && !(await dialogs.confirm(plural(unsent, 'resposta de flashcard ainda não foi enviada', 'respostas de flashcards ainda não foram enviadas') + ' ao servidor. Sair da conta apaga o que está guardado neste aparelho. Continuar?', { danger: true, ok: 'Sair e perder' }))) return;
     if (Timer.active) {
       const ok = await dialogs.confirm('Há um cronômetro em andamento. Sair da conta vai descartá-lo. Continuar?', { danger: true, ok: 'Sair e descartar' });
       if (!ok) return;
@@ -118,13 +133,14 @@ function Chrome({ children }: { children: React.ReactNode }) {
   return (
     <div id="app" className="app">
       <aside className={'sidebar' + (sidebarOpen ? ' open' : '')} aria-label="Menu principal">
-        <Link className="brand" href="/painel" aria-label="Marca-Texto, ir para o painel">
+        <Link className="brand" href="/painel" aria-label="Greefy, ir para o painel">
           <span className="brand-mark" aria-hidden="true" />
-          <span className="brand-name">Marca-Texto</span>
+          <span className="brand-name">Greefy</span>
         </Link>
         <nav className="nav">
           {NAV.map((n, i) => {
             if (!('id' in n)) return n.group ? <div key={i} className="nav-group">{n.group}</div> : <div key={i} style={{ flex: 1 }} />;
+            if (n.offMenu) return null;
             const active = current === n.id;
             const badge = n.id === 'revisoes' ? pending : 0;
             return (
@@ -158,8 +174,11 @@ function Chrome({ children }: { children: React.ReactNode }) {
               <Icon name="bell" />
               <span className="bell-dot" hidden={!unread} />
             </button>
-            <button className="profile-btn" type="button" aria-haspopup="true" onClick={(e) => setPop({ kind: 'profile', anchor: e.currentTarget })}>
-              <Avatar p={me} /><span className="name">{me.name}</span>
+            <button className="profile-btn me-scope" type="button" aria-haspopup="true" style={{ '--me': me.color || PROFILE_COLORS[0] } as React.CSSProperties}
+              aria-label={me.name + ', nível ' + level.level + '. ' + toNext + '. Abrir menu da conta'} data-tip-title={'Nível ' + level.level + ' ' + level.rank.icon} data-tip={toNext}
+              onClick={(e) => setPop({ kind: 'profile', anchor: e.currentTarget })}>
+              <LevelRing p={me} info={level} size={44} />
+              <span className="id-lines"><span className="name">{me.name}</span><span className="level">Nível {level.level}</span></span>
             </button>
           </div>
         </header>
@@ -175,12 +194,14 @@ function Chrome({ children }: { children: React.ReactNode }) {
       </nav>
 
       <TimerPip />
+      <Celebration />
       <div id="popover-root">
         {pop?.kind === 'profile' && (
           <Popover anchor={pop.anchor} onClose={closePop}>
             <div className="pop-title">Sua conta</div>
             <div className="pop-item on"><Avatar p={me} size="sm" /><span><strong>{me.name}</strong><br /><span className="muted small">{me.email}</span></span></div>
             <hr />
+            <button className="pop-item" onClick={() => { closePop(); router.push('/perfil'); }}><span>{level.rank.icon} Ver meu perfil<br /><span className="muted small">{toNext}</span></span></button>
             <button className="pop-item" onClick={() => { closePop(); dialogs.openProfile(); }}>Editar meu perfil</button>
             <button className="pop-item" onClick={() => { closePop(); router.push('/competicao'); }}>Ver competição</button>
             <button className="pop-item" onClick={() => { closePop(); router.push('/config/conta'); }}>Conta e backup</button>

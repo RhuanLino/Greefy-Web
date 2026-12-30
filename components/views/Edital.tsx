@@ -20,7 +20,7 @@ type Status = 'todos' | 'pendentes' | 'estudados';
 type Check = 'teoria' | 'revisao' | 'questoes';
 
 /* guardado fora do componente para sobreviver à troca de tela, como no original */
-const memo = { open: new Set<string>(), q: '', status: 'todos' as Status };
+const memo = { open: null as Set<string> | null, q: '', status: 'todos' as Status };
 
 type ModalState =
   | { kind: 'topic'; sub: Subject; topic: Topic }
@@ -34,7 +34,7 @@ const accCls = (a: number | null) => (a === null ? '' : a >= 80 ? 'ok' : a >= 60
 export function Edital() {
   useStore();
   const dialogs = useDialogs();
-  const [open, setOpen] = useState(() => new Set(memo.open));
+  const [open, setOpen] = useState(memo.open); // null: ainda não mexeu, então a primeira disciplina começa aberta
   const [q, setQ] = useState(memo.q);
   const [status, setStatus] = useState<Status>(memo.status);
   const [modal, setModal] = useState<ModalState>(null);
@@ -48,10 +48,10 @@ export function Edital() {
 
   const subs = Store.subjects();
   const ed = Store.editalProgress(plan.id);
-  const openSet = open.size || !subs[0] ? open : new Set([subs[0].id]);
+  const openSet = open ?? new Set(subs.slice(0, 1).map((s) => s.id));
 
   const toggle = (id: string) => { const s = new Set(openSet); if (s.has(id)) s.delete(id); else s.add(id); setOpen(s); };
-  const allOpen = openSet.size >= subs.length;
+  const allOpen = subs.every((s) => openSet.has(s.id));
 
   const setCheck = (t: Topic, k: Check, v: boolean) => { t[k] = v; Store.commit(); };
   const markAll = (s: Subject) => { const all = s.topics.every((t) => t.teoria); s.topics.forEach((t) => { t.teoria = !all; }); Store.commit(); };

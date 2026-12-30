@@ -1,7 +1,8 @@
 /* Menu e telas do app. `ready` indica as telas já migradas para React;
    as outras mostram um aviso apontando o arquivo original em ../js/views. */
 
-export interface NavItem { id: string; label: string; icon: string; ready?: boolean }
+/* offMenu: a tela existe, mas não aparece no menu lateral (abre por outro lugar) */
+export interface NavItem { id: string; label: string; icon: string; ready?: boolean; offMenu?: boolean }
 export type NavEntry = NavItem | { group: string };
 
 export const NAV: NavEntry[] = [
@@ -21,6 +22,7 @@ export const NAV: NavEntry[] = [
   { id: 'simulados', label: 'Simulados', icon: 'simulado', ready: true },
   { id: 'redacoes', label: 'Redações', icon: 'redacao', ready: true },
   { id: 'competicao', label: 'Competição', icon: 'trofeu', ready: true },
+  { id: 'perfil', label: 'Meu perfil', icon: 'perfil', ready: true, offMenu: true },
   { group: '' },
   { id: 'config', label: 'Configurações', icon: 'config', ready: true },
   { id: 'ajuda', label: 'Ajuda', icon: 'ajuda', ready: true },

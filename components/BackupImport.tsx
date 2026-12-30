@@ -1,6 +1,6 @@
 'use client';
 
-/* Importar um backup JSON do Marca-Texto para a conta (POST /api/me/data/import).
+/* Importar um backup JSON do Greefy para a conta (POST /api/me/data/import).
    Backups da versão antiga podem ter vários perfis: a pessoa escolhe qual. */
 
 import { useState } from 'react';
