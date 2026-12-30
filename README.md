@@ -202,5 +202,5 @@ intercalada sem repetição nem afins lado a lado, revisões espalhadas, ponteir
 tópicos) e a execução no `Store` (`completeCycleBlock`, `skipCycleBlock`,
 `completeCycleReview`, `cycleSummary`, `generateCycle`). O ponteiro de cada
 disciplina é o primeiro tópico com `teoria = false`; ao terminar um tópico no ciclo
-são agendadas revisões no próximo bloco de revisão, em 7 e em 30 dias.
+são agendadas revisões nos intervalos das Configurações (padrão: 1, 7 e 30 dias).
 Ciclos antigos (por minutos) continuam abrindo: cada etapa vira um bloco pendente.

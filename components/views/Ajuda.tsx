@@ -128,13 +128,13 @@ const SECTIONS: Section[] = [
       { h: 'Ao concluir um bloco' },
       {
         list: [
-          '**Tópico sem roteiro**: "Terminei o tópico" marca a Teoria, passa para o próximo tópico e agenda a primeira revisão para amanhã. "Ainda não terminei" mantém o tópico para o próximo bloco da disciplina.',
-          '**Tópico com roteiro**: você marca quais partes estudou. Cada conclusão agenda uma revisão dessas partes. Quando a última parte é feita, o tópico fica estudado.',
+          '**Tópico sem roteiro**: "Terminei o tópico" marca a Teoria, passa para o próximo tópico e agenda as revisões nos intervalos das Configurações. "Ainda não terminei" mantém o tópico para o próximo bloco da disciplina.',
+          '**Tópico com roteiro**: você marca quais partes estudou. Cada conclusão agenda as revisões dessas partes. Quando a última parte é feita, o tópico fica estudado.',
           '**Bloco de Revisão/Questões**: só confirma e avança.',
         ],
       },
       { h: 'Bloco de Revisão/Questões' },
-      'Mostra a fila de revisões vencidas, as mais atrasadas primeiro e alternando as disciplinas. Em cada uma, anote quantas questões fez e quantas acertou e clique em "Feita": a data da próxima revisão sai desses acertos (veja Revisões). Sem revisões pendentes, o app sugere questões das disciplinas com menor taxa de acerto.',
+      'Mostra a fila de revisões vencidas, as mais atrasadas primeiro e alternando as disciplinas. Em cada uma, anote quantas questões fez e quantas acertou e clique em "Feita": os acertos entram nas estatísticas e, na revisão adaptativa, definem a próxima data (veja Revisões). Sem revisões pendentes, o app sugere questões das disciplinas com menor taxa de acerto.',
       { h: 'Pular bloco' },
       'Pula o bloco atual. Ele fica marcado como pulado no histórico do ciclo e a fila avança. Faltou um dia? Não precisa pular nada: a fila não tem data e espera você.',
       { h: 'Próximos blocos e progresso' },
@@ -296,11 +296,12 @@ const SECTIONS: Section[] = [
   },
   {
     id: 'revisoes', group: 'Estudar', title: 'Revisões', icon: 'revisao', link: { href: '/revisoes', label: 'Abrir Revisões' },
-    summary: 'Revisão adaptativa do ciclo, revisões das sessões e revisões manuais.',
+    summary: 'Revisões do ciclo, revisões das sessões e revisões manuais.',
     blocks: [
       'Revisar é voltar a um assunto antes de esquecê-lo. O app agenda três tipos de revisão.',
-      { h: '1. Revisões do ciclo (adaptativas)' },
-      'Nascem quando você conclui um tópico ou partes dele no Estudar agora. A primeira fica para **amanhã**. As seguintes são agendadas uma de cada vez, conforme os seus acertos na revisão anterior:',
+      { h: '1. Revisões do ciclo' },
+      'Nascem quando você conclui um tópico ou partes dele, no Estudar agora ou ao encerrar o cronômetro. Todas são agendadas de uma vez, nos intervalos de Configurações > Estudo e revisões (por padrão **1, 7 e 30 dias**).',
+      'Com as revisões automáticas **desligadas**, o ciclo usa a revisão adaptativa: a primeira fica para **amanhã** e as seguintes são agendadas uma de cada vez, conforme os seus acertos na revisão anterior:',
       {
         table: [
           ['85% ou mais de acerto', 'O intervalo cresce: 1 → 3 → 7 → 16 → 40 → 90 dias.'],
@@ -311,10 +312,10 @@ const SECTIONS: Section[] = [
       },
       {
         list: [
-          'Quando o intervalo passaria de cerca de 6 meses, a sequência termina: o assunto está consolidado.',
-          '**Com data de prova**, o intervalo fica em no máximo 20% dos dias que faltam, e nenhuma revisão cai no dia da prova ou depois. Com a prova a 10 dias, por exemplo, as revisões ficam a cada 2 dias.',
+          'Na adaptativa, quando o intervalo passaria de cerca de 6 meses, a sequência termina: o assunto está consolidado.',
+          '**Com data de prova**, nenhuma revisão automática cai no dia da prova ou depois. Na adaptativa, o intervalo também fica em no máximo 20% dos dias que faltam: com a prova a 10 dias, a cada 2 dias.',
           'Se já existe uma revisão pendente do mesmo tópico em data próxima, as partes novas entram nela em vez de criar outra.',
-          'Ao concluir uma revisão, um aviso diz quando será a próxima. "Desfazer" apaga a próxima que ela tinha gerado.',
+          'Ao concluir uma revisão adaptativa, um aviso diz quando será a próxima. "Desfazer" apaga a próxima que ela tinha gerado.',
         ],
       },
       { h: '2. Revisões das sessões' },
@@ -334,7 +335,7 @@ const SECTIONS: Section[] = [
           '**+1d**: adia um dia. **Lixeira**: exclui.',
         ],
       },
-      { tip: 'A melhor revisão é tentar lembrar antes de olhar: feche o material, escreva o que lembra ou resolva questões, e só depois confira. Registrar os acertos é o que deixa a revisão adaptativa funcionar.' },
+      { tip: 'A melhor revisão é tentar lembrar antes de olhar: feche o material, escreva o que lembra ou resolva questões, e só depois confira. Registrar os acertos também mostra em que disciplinas você está mais fraco.' },
       'Excluir uma sessão no Histórico apaga também as revisões pendentes que ela gerou.',
     ],
   },
@@ -425,7 +426,7 @@ const SECTIONS: Section[] = [
           'Escolha disciplina, tópico e tipo antes ou durante. A sugestão do ciclo já vem preenchida.',
           '**Estudo efetivo** soma só o tempo de foco, sem os descansos.',
           'A **barra de espaço** pausa e continua. O tempo segue contando se você trocar de tela; o chip no topo leva de volta.',
-          '**Encerrar e registrar** abre o registro da sessão com o tempo preenchido.',
+          '**Encerrar e registrar** abre o registro da sessão com o tempo preenchido. Depois de salvar, se o estudo foi do bloco da vez, o app pergunta se você conclui o bloco e se terminou o tópico, como no Estudar agora. Se foi de outro tópico, pergunta só se você o terminou.',
           '**Descartar cronômetro** joga o tempo fora sem registrar.',
         ],
       },
@@ -458,7 +459,7 @@ const SECTIONS: Section[] = [
       { h: 'Ao salvar' },
       {
         list: [
-          '"Marcar o tópico no edital": Questões marca a coluna Questões, Revisão marca Revisão e os outros tipos marcam Teoria (num tópico com roteiro, só quando todas as partes estiverem feitas).',
+          '"Marcar o tópico no edital": Questões marca a coluna Questões, Revisão marca Revisão e os outros tipos marcam Teoria (num tópico com roteiro, só quando todas as partes estiverem feitas). Vindo do cronômetro, a Teoria só é marcada se você responder que terminou o tópico.',
           '"Agendar revisões": aparece para Teoria, Videoaula, Leitura, Resumo e Lei seca.',
           'Se a sessão veio de uma revisão (botão Revisar ou Registrar), essa revisão é concluída com os acertos informados.',
         ],
@@ -608,7 +609,7 @@ const SECTIONS: Section[] = [
       { h: 'Conta' },
       'Edite nome, ícone e cor, troque a senha, saia da conta ou exclua a conta com todos os dados dela.',
       { h: 'Estudo e revisões' },
-      'Liga ou desliga as revisões automáticas das sessões e define os intervalos (ex.: "1, 7, 30"). Também guarda os padrões do pomodoro e os caracteres por linha da folha de redação. As revisões adaptativas do ciclo não usam esses intervalos.',
+      'Liga ou desliga as revisões automáticas das sessões e define os intervalos (ex.: "1, 7, 30"). Também guarda os padrões do pomodoro e os caracteres por linha da folha de redação. Os intervalos valem também para os tópicos concluídos no ciclo; com as automáticas desligadas, o ciclo usa a revisão adaptativa.',
       { h: 'Notificações' },
       {
         list: [
@@ -658,7 +659,7 @@ const SECTIONS: Section[] = [
       { h: 'Registrei estudo e nenhuma revisão apareceu.' },
       'As revisões automáticas das sessões só valem para Teoria, Videoaula, Leitura, Resumo e Lei seca, e precisam estar ligadas em Configurações > Estudo e revisões. A primeira fica para o dia seguinte, então aparece em Próximas.',
       { h: 'Qual a diferença entre revisão do ciclo e revisão da sessão?' },
-      'A do ciclo nasce ao concluir tópicos ou partes no Estudar agora e se ajusta aos seus acertos. A da sessão nasce ao registrar estudo e segue intervalos fixos (1, 7, 30 dias por padrão).',
+      'A do ciclo nasce ao concluir tópicos ou partes; a da sessão nasce ao registrar estudo. As duas seguem os intervalos das Configurações (1, 7, 30 dias por padrão) e não se repetem quando caem em datas próximas.',
       { h: 'Meu ciclo ficou longo demais.' },
       'Gere de novo no modo "Caber na minha semana" e informe suas horas reais por semana. A coluna "Volta a cada" mostra se alguma disciplina está demorando mais de 7 dias para voltar.',
       { h: 'Como mudo a ordem dos tópicos?' },
