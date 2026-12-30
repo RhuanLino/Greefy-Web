@@ -44,15 +44,16 @@ function Screen({ c, onClose }: { c: Event; onClose: () => void }) {
   useEffect(() => {
     const t = setTimeout(() => box.current?.querySelector<HTMLElement>('.btn.primary')?.focus(), 40);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); go(); }
+      // capture + stop: o Esc não pode fechar também o diálogo que espera embaixo (concluir bloco)
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); go(); }
       if (e.key !== 'Tab') return;
       const list = [...(box.current?.querySelectorAll<HTMLElement>('button, a[href]') || [])];
       const i = list.indexOf(document.activeElement as HTMLElement);
       e.preventDefault();
       list[(i + (e.shiftKey ? -1 : 1) + list.length) % list.length]?.focus();
     };
-    document.addEventListener('keydown', onKey);
-    return () => { clearTimeout(t); document.removeEventListener('keydown', onKey); };
+    document.addEventListener('keydown', onKey, true);
+    return () => { clearTimeout(t); document.removeEventListener('keydown', onKey, true); };
   }, [go]);
 
   return (

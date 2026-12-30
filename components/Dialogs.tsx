@@ -16,10 +16,9 @@ import { timerPrefs } from '@/lib/timerPrefs';
 import { Icon } from './Icon';
 import { pendingSteps } from '@/lib/roteiro';
 import { PomodoroFields, PomodoroModal, TimerPrefsModal, pomoForm, savePomo } from './TimerSettings';
-import { EmojiPick, Modal, Swatches } from './ui';
 import { CompleteModal } from './CompleteModal';
 import { CycleSummaryModal, GenerateCycleModal } from './CycleDialogs';
-import { EmojiPick, Modal, Swatches, subjectName } from './ui';
+import { EmojiPick, Modal, Swatches } from './ui';
 import type { CardPreset } from './flash/Editor';
 
 // só carrega o editor de cartões quando alguém abre
@@ -258,7 +257,7 @@ function SessionModal({ opts, onClose }: { opts: SessionOpts; onClose: () => voi
     if (editing) { Store.updateSession(editing.id, data); toast('Sessão atualizada.', 'ok'); }
     else {
       Store.addSession({ ...data, markTopic: f.markTopic && !asksTopic, createReviews: f.createReviews, reviewId: opts.reviewId || '', source: opts.source || 'manual' });
-      toast('Estudo registrado: ' + U.fmtMin(minutes) + ' de ' + subjectName(data.subjectId) + '.', 'ok');
+      // a tela de conclusão (Celebration) aparece sozinha
     }
     // desmarcar as revisões aqui vale também para a conclusão do bloco
     return opts.onSaved?.(data, !(offersReviews && s.autoReviews && !f.createReviews));
